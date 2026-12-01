@@ -44,7 +44,19 @@ export type CategoryBalance = {
   remaining_amount: SignedMoney;
 };
 
-export const expenseStatuses = ["draft", "awaiting_worker_confirmation", "confirmed", "rejected", "voided"] as const;
+// Proposed for API-01: participant-year totals, so the browser never sums category rows.
+export type BalanceTotals = {
+  allocated_amount: Money;
+  spent_amount: Money;
+  remaining_amount: SignedMoney;
+};
+
+// `totals` is null when no budget is recorded for that year; zero is a real budget.
+export type CategoryBalanceList = ListResponse<CategoryBalance> & {
+  totals: BalanceTotals | null;
+};
+
+export const expenseStatuses =["draft", "awaiting_worker_confirmation", "confirmed", "rejected", "voided"] as const;
 export type ExpenseStatus = (typeof expenseStatuses)[number];
 
 export const reviewStatuses = ["not_required", "pending", "reviewed", "needs_correction"] as const;

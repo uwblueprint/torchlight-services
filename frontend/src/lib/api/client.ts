@@ -1,6 +1,6 @@
 import { ApiError, ApiResponseError } from "@/lib/api/errors";
 import { categoryBalanceList, errorDetail, expenseList, participantList } from "@/lib/api/parse";
-import type { CategoryBalance, ExpenseRecord, FiscalYear, ListResponse, ParticipantSummary } from "@/lib/api/types";
+import type { CategoryBalanceList, ExpenseRecord, FiscalYear, ListResponse, ParticipantSummary } from "@/lib/api/types";
 
 export type ApiTransport = (path: string) => Promise<unknown>;
 
@@ -48,7 +48,7 @@ export async function listParticipants(): Promise<ListResponse<ParticipantSummar
   return participantList(await get(path), path);
 }
 
-export async function listCategoryBalances(participantId: string, fiscalYear: FiscalYear): Promise<ListResponse<CategoryBalance>> {
+export async function listCategoryBalances(participantId: string, fiscalYear: FiscalYear): Promise<CategoryBalanceList> {
   const path = `/participants/${encodeURIComponent(participantId)}/balances?fiscal_year=${fiscalYear}`;
   return categoryBalanceList(await get(path), path);
 }
