@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   title: "Team · Torchlight Passport",
 };
 
+// The AUTH-01 guard reads the session cookie, so this route is resolved per request and must
+// not render ahead of it: no prerendered shell, and no protected markup before the verdict.
+export const instant = false;
+
 export default async function TeamPage() {
   await requireAdmin();
 

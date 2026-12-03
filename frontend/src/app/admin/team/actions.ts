@@ -9,7 +9,7 @@ import {
 } from "@/lib/api/client";
 import { ApiError, ApiResponseError } from "@/lib/api/errors";
 import type { InviteWorkerInput, UserRole, ValidationIssue } from "@/lib/api/types";
-import { getAdminSession } from "@/lib/auth";
+import { getAdminSession, getStaffToken } from "@/lib/auth";
 import type { InviteField, InviteFieldErrors, InviteFormState, RowActionState } from "./form-state";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -164,7 +164,7 @@ export async function inviteWorkerAction(
 
   let approvedDomains: string[];
   try {
-    approvedDomains = (await getOnboardingOverview()).approved_email_domains
+    approvedDomains = (await getOnboardingOverview((await getStaffToken()) ?? undefined)).approved_email_domains
       .map((domain) => domain.trim().toLowerCase().replace(/^@/, ""))
       .filter(Boolean);
   } catch {

@@ -6,6 +6,7 @@ import {
   onboardingOverview,
   onboardingUser,
   participantList,
+  user,
 } from "@/lib/api/parse";
 import type {
   CategoryBalance,
@@ -16,11 +17,14 @@ import type {
   OnboardingOverview,
   OnboardingUser,
   ParticipantSummary,
+  User,
 } from "@/lib/api/types";
 
 export type ApiRequest = {
   method?: "GET" | "POST";
   body?: unknown;
+  // AUTH-01: the staff access token, forwarded server-side only.
+  token?: string;
 };
 
 export type ApiTransport = (path: string, request?: ApiRequest) => Promise<unknown>;
@@ -41,6 +45,7 @@ const httpTransport: ApiTransport = async (path, request) => {
     method: request?.method ?? "GET",
     headers: {
       Accept: "application/json",
+      ...(request?.token === undefined ? {} : { Authorization: `Bearer ${request.token}` }),
       ...(request?.body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: request?.body === undefined ? undefined : JSON.stringify(request.body),
@@ -79,6 +84,30 @@ async function post(path: string, body?: unknown): Promise<unknown> {
   return request(path, { method: "POST", body });
 }
 
+/**
+ * AUTH-01 session lookup. The web layer reads the staff session cookie and passes the access
+ * token as a bearer token; the browser never holds it in JavaScript.
+ *
+ * 401 means no session and 403 means a real account that is not active; neither is signed in,
+ * so both resolve to null here. Any other failure is an error, not a silent sign-out.
+ */
+export async function getSession(token: string): Promise<User | null> {
+  const response = await fetch(apiUrl("/auth/session"), {
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+
+  if (response.status === 401 || response.status === 403) return null;
+
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    throw new ApiError(response.status, errorDetail(body));
+  }
+
+  const path = "/auth/session";
+  return user(await response.json(), path);
+}
+
 export async function listParticipants(): Promise<ListResponse<ParticipantSummary>> {
   const path = "/participants";
   return participantList(await get(path), path);
@@ -96,9 +125,9 @@ export async function listExpenses(participantId: string, fiscalYear: FiscalYear
 
 // AUTH-01/AUDIT-LOG-01 contract seam. The fixture transport implements this shape until
 // the backend endpoints exist; components never see the raw response.
-export async function getOnboardingOverview(): Promise<OnboardingOverview> {
+export async function getOnboardingOverview(token?: string): Promise<OnboardingOverview> {
   const path = "/users/onboarding";
-  return onboardingOverview(await get(path), path);
+  return onboardingOverview(await request(path, { token }), path);
 }
 
 export async function inviteWorker(input: InviteWorkerInput): Promise<OnboardingUser> {

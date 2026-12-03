@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getOnboardingOverview } from "@/lib/api/client";
 import { ApiError, ApiResponseError } from "@/lib/api/errors";
 import type { OnboardingOverview, OnboardingUser } from "@/lib/api/types";
-import { requireAdmin } from "@/lib/auth";
+import { getStaffToken, requireAdmin } from "@/lib/auth";
 import { formatTimestamp } from "@/lib/dates";
 import {
   isOnboardingComplete,
@@ -18,6 +18,9 @@ import { TeamMemberActions } from "../team-member-actions";
 export const metadata: Metadata = {
   title: "Team member · Torchlight Passport",
 };
+
+// Same guard as the directory: resolve the session before anything renders.
+export const instant = false;
 
 function DetailLoadError({ error }: { error: unknown }) {
   let detail = "The team API could not be reached. Check that the backend is running and try again.";
@@ -48,7 +51,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/admin/team/
 
   let overview: OnboardingOverview;
   try {
-    overview = await getOnboardingOverview();
+    overview = await getOnboardingOverview((await getStaffToken()) ?? undefined);
   } catch (error) {
     return <main className="team-detail-page"><DetailLoadError error={error} /></main>;
   }

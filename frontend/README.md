@@ -21,7 +21,7 @@ Copy `.env.example` to `.env.local`.
 
 With mocks off, a failed or malformed response throws `ApiError` or `ApiResponseError`; it never falls back to fixtures.
 
-The Team screen uses a temporary AUTH-01/AUDIT-LOG-01-shaped contract for inviting staff, resending an invite, and recording a training acknowledgment. The fixture transport keeps those records in memory, sends no email, and resets when the dev server restarts. With mocks off, the server-side admin guard denies the route until [AUTH-01](../docs/tickets/AUTH-01.md) supplies a session. `/onboarding` redirects to `/admin/team`; member detail lives at `/admin/team/[id]`.
+The Team screen runs on AUTH-01's contract: `getAdminSession()` forwards the `torchlight_session` cookie to `GET /api/v1/auth/session`, and the production build rejects fixtures. With mocks on (`NEXT_PUBLIC_USE_MOCKS=true`), a fixture transport keeps invites and training acknowledgements in memory, sends no email, and resets when the dev server restarts. The staff directory read (`GET /api/v1/users/onboarding`) is still unimplemented, so the full screen needs mocks until that endpoint lands. `/onboarding` redirects to `/admin/team`; member detail lives at `/admin/team/[id]`.
 
 ## Brand assets and design tokens
 

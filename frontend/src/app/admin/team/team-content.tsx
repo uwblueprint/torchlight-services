@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getOnboardingOverview } from "@/lib/api/client";
 import { ApiError, ApiResponseError } from "@/lib/api/errors";
 import type { OnboardingOverview } from "@/lib/api/types";
+import { getStaffToken } from "@/lib/auth";
 import { TeamDirectory } from "./team-directory";
 
 function TeamLoadError({ error }: { error: unknown }) {
@@ -32,7 +33,7 @@ function TeamLoadError({ error }: { error: unknown }) {
 export async function TeamContent() {
   let overview: OnboardingOverview;
   try {
-    overview = await getOnboardingOverview();
+    overview = await getOnboardingOverview((await getStaffToken()) ?? undefined);
   } catch (error) {
     return <TeamLoadError error={error} />;
   }
