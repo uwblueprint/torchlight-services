@@ -5,7 +5,9 @@ import {
   expenseStatuses,
   reviewStatuses,
   type ApiErrorBody,
+  type BalanceTotals,
   type CategoryBalance,
+  type CategoryBalanceList,
   type ExpenseRecord,
   type ListResponse,
   type Money,
@@ -154,8 +156,19 @@ export const expenseRecord = object<ExpenseRecord>({
   created_at: isoDateTime,
 });
 
+const balanceTotals = object<BalanceTotals>({
+  allocated_amount: money,
+  spent_amount: money,
+  remaining_amount: signedMoney,
+});
+
 export const participantList = list(participantSummary);
-export const categoryBalanceList = list(categoryBalance);
+export const categoryBalanceList = object<CategoryBalanceList>({
+  items: items(categoryBalance),
+  total: count,
+  next_cursor: nullable(string),
+  totals: nullable(balanceTotals),
+});
 export const expenseList = list(expenseRecord);
 
 export function errorDetail(body: unknown): ApiErrorBody["detail"] | null {

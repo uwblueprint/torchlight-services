@@ -14,13 +14,34 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: var(--font-poppins), Arial, Helvetica, sans-serif;
   --font-mono: Consolas, monospace;
+}
+
+/* Figma MVP-Design tokens ("Design System + Branding" page), named as in PR #29's docs/design. */
+@theme {
+  --color-bg-card: #ffffff;
+  --color-bg-chip: #f3f3f3;
+  --color-border-default: #f0f0f0;
+  --color-border-strong: #e4e4e7;
+  --color-text-primary: #18181b;
+  --color-text-body: #3f3f46;
+  --color-text-secondary: #71717a;
+  --color-text-tertiary: #a1a1aa;
+  --color-brand-primary: #2563eb;
+  --color-brand-pressed: #1d4ed8;
+  --color-brand-soft: #eaf0fe;
+  --color-status-success-text: #3d7a2c;
+  --color-status-success-bg: #eaf5e7;
+  --color-status-danger-text: #b42318;
+  --color-status-danger-bg: #fdecec;
+  --color-status-warning-text: #93500a;
+  --color-status-warning-bg: #fdf3e3;
 }
 
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
-body { margin: 0; background: var(--background); color: var(--foreground); font-family: Arial, Helvetica, sans-serif; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-poppins), Arial, Helvetica, sans-serif; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }

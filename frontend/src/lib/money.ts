@@ -6,3 +6,8 @@ const currency = new Intl.NumberFormat("en-CA", { style: "currency", currency: "
 export function formatMoney(amount: Money | SignedMoney): string {
   return currency.format(amount as Intl.StringNumericLiteral);
 }
+
+// Reads the sign from the string; not arithmetic.
+export function isNegative(amount: SignedMoney): boolean {
+  return amount.startsWith("-");
+}
