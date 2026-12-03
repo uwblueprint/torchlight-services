@@ -22,6 +22,11 @@ logger = logging.getLogger(__name__)
 ALLOWED_ALGORITHMS = ("RS256", "ES256")
 REQUIRED_CLAIMS = ("exp", "iat", "iss", "aud", "sub")
 
+# An unknown key id refreshes the key set once so provider rotation needs no deploy, but any
+# caller can pick the `kid` in a token it signs with nothing. This cooldown makes that cost one
+# fetch per interval instead of one fetch per request.
+FORCED_REFRESH_COOLDOWN_SECONDS = 30.0
+
 
 class TokenVerificationError(Exception):
     """The credential is malformed, unverifiable, or not issued by the configured provider."""
@@ -42,8 +47,9 @@ class StaffIdentity:
 class JwksCache:
     """In-memory cache of the provider key set, refreshed on TTL expiry or an unknown key id.
 
-    Caching keeps a normal request from touching the provider, and the single refresh on an
-    unknown `kid` covers key rotation without a deploy or a fetch per bad request.
+    Caching keeps a normal request from touching the provider, and a refresh on an unknown `kid`
+    covers key rotation without a deploy. Those refreshes are rate limited, so probing with
+    invented key ids costs one fetch per cooldown rather than one fetch per request.
     """
 
     def __init__(
@@ -51,27 +57,43 @@ class JwksCache:
         url: str,
         ttl_seconds: int,
         fetch: Callable[[str], Awaitable[dict]] | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._url = url
         self._ttl_seconds = ttl_seconds
         self._fetch = fetch or _fetch_jwks
+        self._clock = clock
         self._keys: dict[str, jwt.PyJWK] | None = None
         self._fetched_at = 0.0
+        self._forced_refresh_at = float("-inf")
         self._lock = asyncio.Lock()
 
     async def keys(self, *, refresh: bool = False) -> dict[str, jwt.PyJWK]:
         async with self._lock:
-            age_seconds = time.monotonic() - self._fetched_at
+            now = self._clock()
+            age_seconds = now - self._fetched_at
             is_fresh = self._keys is not None and age_seconds < self._ttl_seconds
-            if refresh or not is_fresh:
-                try:
-                    document = await self._fetch(self._url)
-                except (httpx.HTTPError, OSError, ValueError) as exc:
-                    raise ProviderUnavailableError("the provider key set is unavailable") from exc
-                self._keys = {key.key_id: key for key in jwt.PyJWKSet.from_dict(document).keys}
-                self._fetched_at = time.monotonic()
+            if not is_fresh:
+                await self._reload(now)
+            elif refresh:
+                if now - self._forced_refresh_at >= FORCED_REFRESH_COOLDOWN_SECONDS:
+                    await self._reload(now)
+                    self._forced_refresh_at = now
+                else:
+                    logger.debug(
+                        "unknown key id, but the key set was refreshed %.0fs ago; not re-fetching",
+                        now - self._forced_refresh_at,
+                    )
             # A cache entry cannot be empty without a failed fetch, so this is never None here.
             return self._keys or {}
+
+    async def _reload(self, now: float) -> None:
+        try:
+            document = await self._fetch(self._url)
+        except (httpx.HTTPError, OSError, ValueError) as exc:
+            raise ProviderUnavailableError("the provider key set is unavailable") from exc
+        self._keys = {key.key_id: key for key in jwt.PyJWKSet.from_dict(document).keys}
+        self._fetched_at = now
 
 
 async def _fetch_jwks(url: str) -> dict:
