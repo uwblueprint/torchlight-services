@@ -25,7 +25,6 @@ export function TeamSkeleton() {
 
         <div className="team-skeleton-table">
           {[0, 1, 2, 3, 4].map((row) => <div className="team-skeleton-row" key={row}>
-            <span className="team-skeleton-avatar" />
             <span className="onboarding-skeleton-line medium" />
             <span className="onboarding-skeleton-line short" />
             <span className="onboarding-skeleton-line short" />

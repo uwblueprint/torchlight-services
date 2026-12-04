@@ -23,17 +23,21 @@ const permissionRows = [
 type AddTeamMemberModalProps = {
   approvedDomains: string[];
   onClose: () => void;
+  /** Hands the recorded result to the directory, which closes the modal and shows a toast. */
+  onInvited: (message: string) => void;
 };
 
-export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberModalProps) {
+export function AddTeamMemberModal({ approvedDomains, onClose, onInvited }: AddTeamMemberModalProps) {
   const [state, formAction, pending] = useActionState(inviteWorkerAction, initialInviteFormState);
   const [role, setRole] = useState<UserRole>("passport_worker");
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const pendingRef = useRef(pending);
+  const invitedRef = useRef(false);
 
   useEffect(() => {
     pendingRef.current = pending;
@@ -78,8 +82,15 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
   }, [onClose]);
 
   useEffect(() => {
-    if (state.status !== "idle") summaryRef.current?.focus();
+    if (state.status === "error") summaryRef.current?.focus();
   }, [state]);
+
+  // The success message belongs in the directory toast, so report it once and let the parent close.
+  useEffect(() => {
+    if (state.status !== "success" || invitedRef.current) return;
+    invitedRef.current = true;
+    onInvited(state.message);
+  }, [state, onInvited]);
 
   const emailError = state.fieldErrors.email;
   const displayNameError = state.fieldErrors.display_name;
@@ -111,21 +122,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
         </button>
       </header>
 
-      {state.status === "success" ? (
-        <>
-          <div className="team-modal-body team-modal-success" ref={summaryRef} role="status" tabIndex={-1}>
-            <span className="team-success-mark" aria-hidden="true">✓</span>
-            <h3>Invitation recorded</h3>
-            <p>{state.message}</p>
-            <p>Open the member’s detail view to review onboarding or resend the invitation.</p>
-          </div>
-          <footer className="team-modal-footer">
-            <span />
-            <button className="team-modal-submit" onClick={onClose} type="button">Done</button>
-          </footer>
-        </>
-      ) : (
-        <form action={formAction} noValidate>
+      <form action={formAction} noValidate>
           <div className="team-modal-body">
             {state.status === "error" && (
               <div
@@ -234,33 +231,44 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
               </>
             ) : (
               <>
-                <fieldset className="team-permissions" disabled>
-                  <legend className="onboarding-sr-only">Admin permissions</legend>
+                <div className="team-permissions">
                   <div className="team-permissions-head">
                     <div>
                       <strong>Permissions</strong>
                       <p>Choose what this admin can see and change, or pick a preset.</p>
                     </div>
-                    <select aria-label="Permission preset" defaultValue="pending">
-                      <option value="pending">Not available yet</option>
+                    <select aria-label="Permission preset" defaultValue="standard" disabled>
+                      <option value="standard">Preset: Standard</option>
                     </select>
                   </div>
-                  <div className="team-permissions-table">
-                    <div className="team-permissions-row is-head" aria-hidden="true">
-                      <span>Area</span>
-                      <span>Access</span>
+                  <button
+                    aria-controls="team-permissions-matrix"
+                    aria-expanded={permissionsOpen}
+                    className="team-permissions-toggle"
+                    onClick={() => setPermissionsOpen((open) => !open)}
+                    type="button"
+                  >
+                    {permissionsOpen ? "Hide additional permissions" : "Edit additional permissions"}
+                  </button>
+                  {permissionsOpen && <fieldset className="team-permissions-matrix" disabled id="team-permissions-matrix">
+                    <legend className="onboarding-sr-only">Admin permissions</legend>
+                    <div className="team-permissions-table">
+                      <div className="team-permissions-row is-head" aria-hidden="true">
+                        <span>Area</span>
+                        <span>Access</span>
+                      </div>
+                      {permissionRows.map((row) => <div className="team-permissions-row" key={row.area}>
+                        <div><strong>{row.area}</strong><span>{row.detail}</span></div>
+                        <select aria-label={`${row.area} access`} defaultValue="pending">
+                          <option value="pending">Pending</option>
+                        </select>
+                      </div>)}
                     </div>
-                    {permissionRows.map((row) => <div className="team-permissions-row" key={row.area}>
-                      <div><strong>{row.area}</strong><span>{row.detail}</span></div>
-                      <select aria-label={`${row.area} access`} defaultValue="pending">
-                        <option value="pending">Pending</option>
-                      </select>
-                    </div>)}
-                  </div>
-                  <p className="team-field-hint">
-                    Permission presets are not available yet; new admins get standard access.
-                  </p>
-                </fieldset>
+                    <p className="team-field-hint">
+                      Permission presets are not available yet; new admins get standard access.
+                    </p>
+                  </fieldset>}
+                </div>
                 <div className="team-modal-note">
                   <UserIcon />
                   <p>Admins manage staff, participant records, funding, and receipt review. Access is checked on the server.</p>
@@ -276,8 +284,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
               {pending ? "Recording…" : "Record invite"}
             </button>
           </footer>
-        </form>
-      )}
+      </form>
     </section>
   </div>;
 }

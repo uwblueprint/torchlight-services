@@ -1,8 +1,10 @@
+// Order and labels follow the Figma admin sidebar: Home, Participants, Receipts, Team, Invoices.
+// Month end keeps its own entry so /admin/reports stays reachable from the nav.
 export const adminLinks = [
-  { href: "/admin/dashboard", label: "Overview", group: "Workspace" },
-  { href: "/admin/team", label: "Team", group: "Workspace" },
-  { href: "/admin/participants", label: "Participants", group: "Funding" },
-  { href: "/admin/ocr-review", label: "Receipt follow-up", group: "Funding" },
-  { href: "/admin/invoicing", label: "Overages & invoices", group: "Funding" },
-  { href: "/admin/reports", label: "Month-end & audits", group: "Month end" },
+  { href: "/admin/dashboard", label: "Home" },
+  { href: "/admin/participants", label: "Participants" },
+  { href: "/admin/ocr-review", label: "Receipts" },
+  { href: "/admin/team", label: "Team" },
+  { href: "/admin/invoicing", label: "Invoices" },
+  { href: "/admin/reports", label: "Month end" },
 ];

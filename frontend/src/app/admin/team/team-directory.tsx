@@ -1,25 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OnboardingUser, UserRole } from "@/lib/api/types";
 import { formatShortDate, formatTimestamp } from "@/lib/dates";
-import { userInitials, userRoleLabels, userStatusLabels } from "@/lib/onboarding";
+import { userStatusLabels } from "@/lib/onboarding";
 import { AddTeamMemberModal } from "./add-team-member-modal";
-import { ChevronRightIcon, PlusIcon, SearchIcon } from "./team-icons";
+import { ChevronRightIcon, CloseIcon, PlusIcon, SearchIcon } from "./team-icons";
 
 type SortOrder = "alphabetical" | "recent";
 type AttentionTone = "danger" | "success" | "warning" | "muted";
+// The first two tabs are roles; deactivated accounts are pulled out into Archived, as in Figma.
+type TeamTab = UserRole | "archived";
 
 type TeamDirectoryProps = {
   users: OnboardingUser[];
   approvedDomains: string[];
 };
 
-const roleTabs: { role: UserRole; label: string }[] = [
-  { role: "passport_worker", label: "Passport workers" },
-  { role: "admin", label: "Admins" },
+const tabs: { key: TeamTab; label: string }[] = [
+  { key: "passport_worker", label: "Passport workers" },
+  { key: "admin", label: "Admins" },
+  { key: "archived", label: "Archived" },
 ];
+
+const emptyCopy: Record<TeamTab, { title: string; body: string }> = {
+  passport_worker: {
+    title: "No passport workers yet",
+    body: "Add the first passport worker to start tracking onboarding and training.",
+  },
+  admin: {
+    title: "No admins yet",
+    body: "Add the first admin to start tracking onboarding and training.",
+  },
+  archived: {
+    title: "No archived team members",
+    body: "Deactivated accounts move here, so the active lists stay focused on current staff.",
+  },
+};
+
+function inTab(user: OnboardingUser, tab: TeamTab): boolean {
+  if (tab === "archived") return user.status === "deactivated";
+  return user.role === tab && user.status !== "deactivated";
+}
 
 function attentionFor(user: OnboardingUser): { label: string; tone: AttentionTone } {
   if (user.status === "invited") return { label: "Invite pending", tone: "warning" };
@@ -37,21 +60,35 @@ function lastUpdate(user: OnboardingUser): string {
 }
 
 export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
-  const [activeRole, setActiveRole] = useState<UserRole>("passport_worker");
+  const [activeTab, setActiveTab] = useState<TeamTab>("passport_worker");
   const [query, setQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("alphabetical");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const closeInvite = useCallback(() => setInviteOpen(false), []);
 
+  // Figma closes the modal and confirms with a toast, so the invite result lives out here.
+  const handleInvited = useCallback((message: string) => {
+    setInviteOpen(false);
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   const counts = useMemo(() => ({
-    passport_worker: users.filter((user) => user.role === "passport_worker").length,
-    admin: users.filter((user) => user.role === "admin").length,
+    passport_worker: users.filter((user) => inTab(user, "passport_worker")).length,
+    admin: users.filter((user) => inTab(user, "admin")).length,
+    archived: users.filter((user) => inTab(user, "archived")).length,
   }), [users]);
 
   const rows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     const filtered = users.filter((user) => {
-      if (user.role !== activeRole) return false;
+      if (!inTab(user, activeTab)) return false;
       if (!normalizedQuery) return true;
       return user.display_name.toLowerCase().includes(normalizedQuery)
         || user.email.toLowerCase().includes(normalizedQuery);
@@ -61,11 +98,12 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
       if (sortOrder === "recent") return b.invited_at.localeCompare(a.invited_at);
       return a.display_name.localeCompare(b.display_name);
     });
-  }, [activeRole, query, sortOrder, users]);
+  }, [activeTab, query, sortOrder, users]);
 
-  const roleCount = counts[activeRole];
-  const emptyRole = roleCount === 0;
-  const emptySearch = !emptyRole && rows.length === 0;
+  const tabCount = counts[activeTab];
+  const emptyTab = tabCount === 0;
+  const emptySearch = !emptyTab && rows.length === 0;
+  const canAdd = activeTab !== "archived";
 
   return <>
     <header className="team-header">
@@ -86,28 +124,28 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
       <h2 className="onboarding-sr-only" id="team-directory-title">Team directory</h2>
 
       <div className="team-tabs" role="tablist" aria-label="Team roles">
-        {roleTabs.map((tab) => {
-          const selected = activeRole === tab.role;
+        {tabs.map((tab) => {
+          const selected = activeTab === tab.key;
           return <button
-            aria-controls={selected ? `team-panel-${tab.role}` : undefined}
+            aria-controls={selected ? `team-panel-${tab.key}` : undefined}
             aria-selected={selected}
             className={`team-tab${selected ? " is-active" : ""}`}
-            id={`team-tab-${tab.role}`}
-            key={tab.role}
-            onClick={() => setActiveRole(tab.role)}
+            id={`team-tab-${tab.key}`}
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
             role="tab"
             type="button"
           >
             {tab.label}
-            <span className="team-tab-count">{counts[tab.role]}</span>
+            <span className="team-tab-count">{counts[tab.key]}</span>
           </button>;
         })}
       </div>
 
       <div
-        aria-labelledby={`team-tab-${activeRole}`}
+        aria-labelledby={`team-tab-${activeTab}`}
         className="team-panel-body"
-        id={`team-panel-${activeRole}`}
+        id={`team-panel-${activeTab}`}
         role="tabpanel"
       >
         <div className="team-toolbar">
@@ -134,14 +172,14 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
           </label>
         </div>
 
-        {emptyRole ? (
+        {emptyTab ? (
           <div className="team-empty">
-            <h3>No {activeRole === "admin" ? "admins" : "passport workers"} yet</h3>
-            <p>Add the first {activeRole === "admin" ? "admin" : "passport worker"} to start tracking onboarding and training.</p>
-            <button className="team-empty-action" onClick={() => setInviteOpen(true)} type="button">
+            <h3>{emptyCopy[activeTab].title}</h3>
+            <p>{emptyCopy[activeTab].body}</p>
+            {canAdd && <button className="team-empty-action" onClick={() => setInviteOpen(true)} type="button">
               <PlusIcon />
               Add team member
-            </button>
+            </button>}
           </div>
         ) : emptySearch ? (
           <div className="team-empty">
@@ -154,7 +192,9 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             <div className="team-table-wrap">
               <table className="team-table">
                 <caption className="onboarding-sr-only">
-                  {activeRole === "admin" ? "Admin accounts" : "Passport worker accounts"}
+                  {activeTab === "archived"
+                    ? "Archived team members"
+                    : activeTab === "admin" ? "Admin accounts" : "Passport worker accounts"}
                 </caption>
                 <thead>
                   <tr>
@@ -172,13 +212,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
                     const updatedAt = lastUpdate(user);
                     return <tr key={user.id}>
                       <td>
-                        <div className="team-person">
-                          <span className="team-avatar" aria-hidden="true">{userInitials(user.display_name)}</span>
-                          <div>
-                            <Link className="team-person-name" href={`/admin/team/${user.id}`}>{user.display_name}</Link>
-                            <span className="team-person-role">{userRoleLabels[user.role]}</span>
-                          </div>
-                        </div>
+                        <Link className="team-person-name" href={`/admin/team/${user.id}`}>{user.display_name}</Link>
                       </td>
                       <td><span className="team-email">{user.email}</span></td>
                       <td>
@@ -212,13 +246,21 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
               </table>
             </div>
             <p className="team-result-count" role="status">
-              Showing {rows.length} of {roleCount} {roleCount === 1 ? "person" : "people"}
+              Showing {rows.length} of {tabCount} {tabCount === 1 ? "person" : "people"}
             </p>
           </>
         )}
       </div>
     </section>
 
-    {inviteOpen && <AddTeamMemberModal approvedDomains={approvedDomains} onClose={closeInvite} />}
+    {inviteOpen && <AddTeamMemberModal approvedDomains={approvedDomains} onClose={closeInvite} onInvited={handleInvited} />}
+
+    {toast && <div className="team-toast" role="status">
+      <span className="team-toast-mark" aria-hidden="true">✓</span>
+      <p>{toast}</p>
+      <button aria-label="Dismiss notification" className="team-toast-close" onClick={() => setToast(null)} type="button">
+        <CloseIcon />
+      </button>
+    </div>}
   </>;
 }

@@ -65,6 +65,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/admin/team/
       <div className="team-detail-badges">
         <span className={`onboarding-status onboarding-status-${user.status}`}>{userStatusLabels[user.status]}</span>
         <span className="onboarding-role">{userRoleLabels[user.role]}</span>
+        <Link className="team-detail-primary" href="/admin/participants">Assign participants</Link>
       </div>
     </header>
 
@@ -114,11 +115,8 @@ export default async function TeamMemberPage({ params }: PageProps<"/admin/team/
         <section className="team-detail-card" aria-labelledby="team-member-actions-title">
           <h2 id="team-member-actions-title">Next step</h2>
           <TeamMemberActions resendAvailable={overview.resend_available} user={user} />
-          <Link className="team-workspace-link" href="/admin/participants">
-            Open participant workspace <span aria-hidden="true">→</span>
-          </Link>
           <p className="team-detail-note">
-            Participant assignments are managed from the participant workspace, and those changes update the count on this checklist.
+            Assignments are managed from the participant workspace, and those changes update the count on this checklist.
           </p>
         </section>
       </aside>
