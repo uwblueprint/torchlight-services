@@ -1,11 +1,14 @@
+import Link from "next/link";
+import { buttonStyles } from "@/components/button-styles";
 import { Card } from "@/components/card";
 import { EmptyState, ErrorState } from "@/components/states";
 import { listCategoryBalances, listExpenses } from "@/lib/api/client";
 import { apiFailureMessage, isApiFailure } from "@/lib/api/errors";
 import type { BalanceTotals, CategoryBalanceList, ExpenseRecord, FiscalYear, ListResponse } from "@/lib/api/types";
 import { formatMoney, isNegative } from "@/lib/money";
+import { selectionHref } from "@/lib/selection";
+import { ExpenseHistory } from "../../_components/expense-history";
 import { CategoryBalances } from "./category-balances";
-import { TransactionHistory } from "./transaction-history";
 
 type FundingPanelProps = { participantId: string; fiscalYear: FiscalYear };
 
@@ -40,7 +43,17 @@ export async function FundingPanel({ participantId, fiscalYear }: FundingPanelPr
           </EmptyState>
         </Card>
       )}
-      <TransactionHistory expenses={expenses} participantId={participantId} fiscalYear={fiscalYear} />
+      <ExpenseHistory
+        expenses={expenses}
+        fiscalYear={fiscalYear}
+        title="Transaction history"
+        description="Expenses and receipts recorded for this fiscal year."
+        emptyAction={
+          <Link href={selectionHref("/worker/submit", { participantId, fiscalYear })} className={buttonStyles.primary}>
+            <span aria-hidden="true">+</span> Add expense
+          </Link>
+        }
+      />
     </>
   );
 }

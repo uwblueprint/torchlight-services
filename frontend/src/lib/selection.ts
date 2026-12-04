@@ -3,7 +3,7 @@ import type { FiscalYear } from "@/lib/api/types";
 
 export type Selection = { participantId: string | null; fiscalYear: FiscalYear };
 
-type SearchParams = Record<string, string | string[] | undefined>;
+export type SearchParams = Record<string, string | string[] | undefined>;
 
 // shortcut: uses the calendar year because the fiscal-year boundary is unconfirmed (CONTRIBUTING); take it from the API once API-01 defines it.
 export function currentFiscalYear(now: Date): FiscalYear {
