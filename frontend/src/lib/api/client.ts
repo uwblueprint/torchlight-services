@@ -1,8 +1,27 @@
 import { ApiError, ApiResponseError } from "@/lib/api/errors";
-import { categoryBalanceList, errorDetail, expenseList, participantList } from "@/lib/api/parse";
-import type { CategoryBalanceList, ExpenseRecord, FiscalYear, ListResponse, ParticipantSummary } from "@/lib/api/types";
+import {
+  categoryBalanceList,
+  categoryList,
+  coverageEstimate,
+  errorDetail,
+  expenseList,
+  expenseRecord,
+  participantList,
+} from "@/lib/api/parse";
+import type {
+  CategoryBalanceList,
+  CoverageEstimate,
+  CoverageRequest,
+  ExpenseCreate,
+  ExpenseRecord,
+  FiscalYear,
+  FundingCategory,
+  ListResponse,
+  ParticipantSummary,
+} from "@/lib/api/types";
 
-export type ApiTransport = (path: string) => Promise<unknown>;
+// A body makes the request a JSON POST.
+export type ApiTransport = (path: string, body?: unknown) => Promise<unknown>;
 
 const API_PREFIX = "/api/v1";
 
@@ -15,8 +34,13 @@ function apiUrl(path: string): string {
   return `${origin}${API_PREFIX}${path}`;
 }
 
-const httpTransport: ApiTransport = async (path) => {
-  const response = await fetch(apiUrl(path), { headers: { Accept: "application/json" } });
+const httpTransport: ApiTransport = async (path, body) => {
+  const response = await fetch(
+    apiUrl(path),
+    body === undefined
+      ? { headers: { Accept: "application/json" } }
+      : { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
 
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
@@ -43,6 +67,10 @@ async function get(path: string): Promise<unknown> {
   return (await transport())(path);
 }
 
+async function post(path: string, body: unknown): Promise<unknown> {
+  return (await transport())(path, body);
+}
+
 export async function listParticipants(): Promise<ListResponse<ParticipantSummary>> {
   const path = "/participants";
   return participantList(await get(path), path);
@@ -57,3 +85,20 @@ export async function listExpenses(participantId: string, fiscalYear: FiscalYear
   const path = `/participants/${encodeURIComponent(participantId)}/expenses?fiscal_year=${fiscalYear}`;
   return expenseList(await get(path), path);
 }
+
+export async function listCategories(): Promise<ListResponse<FundingCategory>> {
+  const path = "/categories";
+  return categoryList(await get(path), path);
+}
+
+// Calculates only; it never creates an expense.
+export async function estimateCoverage(request: CoverageRequest): Promise<CoverageEstimate> {
+  const path = "/coverage";
+  return coverageEstimate(await post(path, request), path);
+}
+
+export async function createExpense(body: ExpenseCreate): Promise<ExpenseRecord> {
+  const path = "/expenses";
+  return expenseRecord(await post(path, body), path);
+}
+

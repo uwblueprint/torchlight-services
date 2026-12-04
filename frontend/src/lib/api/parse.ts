@@ -3,16 +3,21 @@ import { ApiResponseError } from "@/lib/api/errors";
 import {
   expenseSourceKinds,
   expenseStatuses,
+  ocrStatuses,
   reviewStatuses,
   type ApiErrorBody,
   type BalanceTotals,
   type CategoryBalance,
   type CategoryBalanceList,
+  type CoverageEstimate,
   type ExpenseRecord,
+  type FundingCategory,
+  type FundingSubcategory,
   type ListResponse,
   type Money,
   type SignedMoney,
   type ParticipantSummary,
+  type Receipt,
   type ValidationIssue,
 } from "@/lib/api/types";
 
@@ -162,7 +167,35 @@ const balanceTotals = object<BalanceTotals>({
   remaining_amount: signedMoney,
 });
 
+const fundingSubcategory = object<FundingSubcategory>({ id: string, name: string });
+
+export const fundingCategory = object<FundingCategory>({
+  id: string,
+  code: string,
+  name: string,
+  requires_description: boolean,
+  subcategories: items(fundingSubcategory),
+});
+
+export const coverageEstimate = object<CoverageEstimate>({
+  requested_amount: money,
+  covered_amount: money,
+  out_of_pocket_amount: money,
+  remaining_allocated_budget: money,
+  remaining_category_cap: nullable(money),
+});
+
+export const receipt = object<Receipt>({
+  id: string,
+  participant_id: string,
+  content_type: string,
+  byte_size: count,
+  ocr_status: oneOf(ocrStatuses),
+  created_at: isoDateTime,
+});
+
 export const participantList = list(participantSummary);
+export const categoryList = list(fundingCategory);
 export const categoryBalanceList = object<CategoryBalanceList>({
   items: items(categoryBalance),
   total: count,
