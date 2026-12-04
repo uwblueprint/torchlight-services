@@ -1,5 +1,7 @@
 import type { ValidationIssue } from "@/lib/api/types";
 
+export type FieldErrors = Record<string, string>;
+
 // Non-2xx response, including 501 and 404.
 export class ApiError extends Error {
   readonly status: number;
@@ -42,6 +44,19 @@ export function apiFailureMessage(error: ApiError | ApiResponseError): string {
     default:
       return "Something went wrong while loading this page.";
   }
+}
+
+// FastAPI names the field last in `loc` (["body", "total_amount"], or ["body", 0, "total_amount"] in a list body).
+// Issues without a field, like a malformed body, stay general.
+export function fieldErrors(issues: ValidationIssue[]): { fields: FieldErrors; general: string[] } {
+  const fields: FieldErrors = {};
+  const general: string[] = [];
+  for (const issue of issues) {
+    const field = issue.loc.at(-1);
+    if (issue.loc[0] === "body" && typeof field === "string" && field !== "body") fields[field] ??= issue.msg;
+    else general.push(issue.msg);
+  }
+  return { fields, general };
 }
 
 // 2xx response whose body breaks the contract.
