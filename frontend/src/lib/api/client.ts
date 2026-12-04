@@ -80,8 +80,8 @@ async function get(path: string): Promise<unknown> {
   return request(path);
 }
 
-async function post(path: string, body?: unknown): Promise<unknown> {
-  return request(path, { method: "POST", body });
+async function post(path: string, body?: unknown, token?: string): Promise<unknown> {
+  return request(path, { method: "POST", body, token });
 }
 
 /**
@@ -130,17 +130,19 @@ export async function getOnboardingOverview(token?: string): Promise<OnboardingO
   return onboardingOverview(await request(path, { token }), path);
 }
 
-export async function inviteWorker(input: InviteWorkerInput): Promise<OnboardingUser> {
+// The staff routes below sit behind require_admin, so every one of them needs the bearer token
+// from the session cookie; without it the backend answers 401 and the UI blames the account.
+export async function inviteWorker(input: InviteWorkerInput, token?: string): Promise<OnboardingUser> {
   const path = "/users/invitations";
-  return onboardingUser(await post(path, input), path);
+  return onboardingUser(await post(path, input, token), path);
 }
 
-export async function resendInvite(userId: string): Promise<OnboardingUser> {
+export async function resendInvite(userId: string, token?: string): Promise<OnboardingUser> {
   const path = `/users/${encodeURIComponent(userId)}/invitations/resend`;
-  return onboardingUser(await post(path), path);
+  return onboardingUser(await post(path, undefined, token), path);
 }
 
-export async function recordTrainingAcknowledgement(userId: string): Promise<OnboardingUser> {
+export async function recordTrainingAcknowledgement(userId: string, token?: string): Promise<OnboardingUser> {
   const path = `/users/${encodeURIComponent(userId)}/training-acknowledgements`;
-  return onboardingUser(await post(path), path);
+  return onboardingUser(await post(path, undefined, token), path);
 }

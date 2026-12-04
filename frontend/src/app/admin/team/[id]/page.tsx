@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOnboardingOverview } from "@/lib/api/client";
-import { ApiError, ApiResponseError } from "@/lib/api/errors";
 import type { OnboardingOverview, OnboardingUser } from "@/lib/api/types";
 import { getStaffToken, requireAdmin } from "@/lib/auth";
 import { formatTimestamp } from "@/lib/dates";
@@ -13,6 +12,7 @@ import {
   userRoleLabels,
   userStatusLabels,
 } from "@/lib/onboarding";
+import { TeamLoadError } from "../team-load-error";
 import { TeamMemberActions } from "../team-member-actions";
 
 export const metadata: Metadata = {
@@ -22,29 +22,6 @@ export const metadata: Metadata = {
 // Same guard as the directory: resolve the session before anything renders.
 export const instant = false;
 
-function DetailLoadError({ error }: { error: unknown }) {
-  let detail = "The team API could not be reached. Check that the backend is running and try again.";
-
-  if (error instanceof ApiError) {
-    if (error.status === 501) {
-      detail = "The team API is not implemented yet. AUTH-01 and AUDIT-LOG-01 must land before this screen can load real records.";
-    } else if (error.status === 401 || error.status === 403) {
-      detail = "Your account is not allowed to view this team member.";
-    } else {
-      detail = `The team API returned error ${error.status}. Try again or check the API logs.`;
-    }
-  } else if (error instanceof ApiResponseError) {
-    detail = "The team API returned a response that did not match the shared contract. The page is refusing to render malformed data.";
-  }
-
-  return <section className="onboarding-error" role="alert">
-    <p className="stub-eyebrow">Unable to load</p>
-    <h2>We could not open this team member</h2>
-    <p>{detail}</p>
-    <Link className="onboarding-text-link" href="/admin/team">← Return to Team</Link>
-  </section>;
-}
-
 export default async function TeamMemberPage({ params }: PageProps<"/admin/team/[id]">) {
   await requireAdmin();
   const { id } = await params;
@@ -53,7 +30,13 @@ export default async function TeamMemberPage({ params }: PageProps<"/admin/team/
   try {
     overview = await getOnboardingOverview((await getStaffToken()) ?? undefined);
   } catch (error) {
-    return <main className="team-detail-page"><DetailLoadError error={error} /></main>;
+    return <main className="team-detail-page"><TeamLoadError
+      error={error}
+      linkHref="/admin/team"
+      linkLabel="← Return to Team"
+      subject="this team member"
+      title="We could not open this team member"
+    /></main>;
   }
 
   const user: OnboardingUser | undefined = overview.users.items.find((entry) => entry.id === id);
@@ -135,7 +118,7 @@ export default async function TeamMemberPage({ params }: PageProps<"/admin/team/
             Open participant workspace <span aria-hidden="true">→</span>
           </Link>
           <p className="team-detail-note">
-            Assign or remove participants in FE-10. Those changes update the participant count on this checklist.
+            Participant assignments are managed from the participant workspace, and those changes update the count on this checklist.
           </p>
         </section>
       </aside>

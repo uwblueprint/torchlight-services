@@ -96,7 +96,6 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             key={tab.role}
             onClick={() => setActiveRole(tab.role)}
             role="tab"
-            tabIndex={selected ? 0 : -1}
             type="button"
           >
             {tab.label}

@@ -10,12 +10,16 @@ type TeamMemberActionsProps = {
   resendAvailable: boolean;
 };
 
+// The training-recording endpoint is still a stub that answers 501, so offering the action would
+// put a button on every active member that can only fail. Flip this on when the endpoint lands.
+const trainingRecordingAvailable = false;
+
 export function TeamMemberActions({ user, resendAvailable }: TeamMemberActionsProps) {
   const [resendState, resendAction, resendPending] = useActionState(resendInviteAction, initialRowActionState);
   const [trainingState, trainingAction, trainingPending] = useActionState(recordTrainingAction, initialRowActionState);
 
   const canResend = resendAvailable && user.status === "invited";
-  const canRecordTraining = user.status === "active" && !user.training_acknowledgement;
+  const canRecordTraining = trainingRecordingAvailable && user.status === "active" && !user.training_acknowledgement;
   const hasMessage = resendState.status !== "idle" || trainingState.status !== "idle";
 
   if (!canResend && !canRecordTraining && !hasMessage) {

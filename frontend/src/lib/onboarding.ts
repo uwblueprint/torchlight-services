@@ -43,7 +43,7 @@ export function onboardingSteps(user: OnboardingUser): OnboardingStep[] {
     {
       key: "invited",
       label: "Account invited",
-      detail: `Invite sent ${formatTimestamp(user.invited_at)}.`,
+      detail: `Invitation recorded ${formatTimestamp(user.invited_at)}.`,
       complete: true,
     },
     {

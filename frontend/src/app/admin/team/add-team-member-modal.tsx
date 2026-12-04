@@ -115,7 +115,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
         <>
           <div className="team-modal-body team-modal-success" ref={summaryRef} role="status" tabIndex={-1}>
             <span className="team-success-mark" aria-hidden="true">✓</span>
-            <h3>Invitation sent</h3>
+            <h3>Invitation recorded</h3>
             <p>{state.message}</p>
             <p>Open the member’s detail view to review onboarding or resend the invitation.</p>
           </div>
@@ -224,7 +224,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
                     />
                   </div>
                   <p className="team-field-hint" id="team-member-participants-hint">
-                    Participant assignments are managed from the participant workspace (FE-10) once the account exists.
+                    Participant assignments are managed from the participant workspace once the account exists.
                   </p>
                 </div>
                 <div className="team-modal-note">
@@ -242,7 +242,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
                       <p>Choose what this admin can see and change, or pick a preset.</p>
                     </div>
                     <select aria-label="Permission preset" defaultValue="pending">
-                      <option value="pending">Pending AUTH-01</option>
+                      <option value="pending">Not available yet</option>
                     </select>
                   </div>
                   <div className="team-permissions-table">
@@ -258,7 +258,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
                     </div>)}
                   </div>
                   <p className="team-field-hint">
-                    Permission presets are not saved until AUTH-01 defines the admin authorization model.
+                    Permission presets are not available yet; new admins get standard access.
                   </p>
                 </fieldset>
                 <div className="team-modal-note">
@@ -273,7 +273,7 @@ export function AddTeamMemberModal({ approvedDomains, onClose }: AddTeamMemberMo
             <button className="team-modal-cancel" onClick={onClose} type="button">Cancel</button>
             <button className="team-modal-submit" disabled={!canSubmit} type="submit">
               <MailIcon />
-              {pending ? "Sending…" : "Send invite"}
+              {pending ? "Recording…" : "Record invite"}
             </button>
           </footer>
         </form>

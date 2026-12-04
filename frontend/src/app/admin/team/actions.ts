@@ -1,12 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import {
-  getOnboardingOverview,
-  inviteWorker,
-  recordTrainingAcknowledgement,
-  resendInvite,
-} from "@/lib/api/client";
+import { inviteWorker, recordTrainingAcknowledgement, resendInvite } from "@/lib/api/client";
 import { ApiError, ApiResponseError } from "@/lib/api/errors";
 import type { InviteWorkerInput, UserRole, ValidationIssue } from "@/lib/api/types";
 import { getAdminSession, getStaffToken } from "@/lib/auth";
@@ -23,11 +18,6 @@ function readValue(formData: FormData, name: string): string {
 
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
-}
-
-function emailDomain(email: string): string {
-  const at = email.lastIndexOf("@");
-  return at === -1 ? "" : email.slice(at + 1);
 }
 
 function roleFromForm(value: string): UserRole | null {
@@ -90,9 +80,9 @@ function inviteFailure(error: unknown): InviteFormState {
       return formError("Your account is not allowed to invite staff. Sign in with an active admin account.");
     }
     if (error.status === 501) {
-      return formError("The invite API is not implemented yet. AUTH-01 must land before invitations can be sent.");
+      return formError("Invitations are not available yet. Nothing was recorded.");
     }
-    return formError(`The invitation could not be sent (error ${error.status}). Try again.`);
+    return formError(`The invitation could not be recorded (error ${error.status}). Try again.`);
   }
 
   if (error instanceof ApiResponseError) {
@@ -120,8 +110,8 @@ function rowFailure(error: unknown, action: "resend" | "training", userId: strin
     }
     if (error.status === 501) {
       return rowError(action === "resend"
-        ? "The invite API is not implemented yet. AUTH-01 must land before invitations can be resent."
-        : "The training acknowledgment API is not implemented yet. AUDIT-LOG-01 must land before this can be recorded.");
+        ? "Invitations cannot be resent yet. Nothing was changed."
+        : "Training acknowledgments cannot be recorded yet. Nothing was changed.");
     }
     return rowError(`${action === "resend" ? "The invitation" : "The training acknowledgment"} could not be saved (error ${error.status}). Try again.`);
   }
@@ -162,35 +152,15 @@ export async function inviteWorkerAction(
     return formError("Check the highlighted fields and try again.", fieldErrors);
   }
 
-  let approvedDomains: string[];
-  try {
-    approvedDomains = (await getOnboardingOverview((await getStaffToken()) ?? undefined)).approved_email_domains
-      .map((domain) => domain.trim().toLowerCase().replace(/^@/, ""))
-      .filter(Boolean);
-  } catch {
-    return formError("We could not check AUTH-01's approved email domains. Try again.");
-  }
-
-  if (approvedDomains.length === 0) {
-    return formError("No approved email domains are configured yet. AUTH-01 must provide the allowlist before invitations can be sent.", {
-      email: "The approved-domain list is empty.",
-    });
-  }
-
-  const domain = emailDomain(email);
-  if (!approvedDomains.includes(domain)) {
-    return formError(`Use an approved work email domain: ${approvedDomains.join(", ")}.`, {
-      email: `That domain is not on AUTH-01's approved list. Use ${approvedDomains.join(" or ")}.`,
-    });
-  }
-
+  // The approved-domain allowlist is enforced by the backend, which answers 422 on `email`;
+  // inviteFailure already turns that into a field error, so this action does not pre-check it.
   const input: InviteWorkerInput = { email, display_name: displayName, role };
   try {
-    const created = await inviteWorker(input);
+    const created = await inviteWorker(input, (await getStaffToken()) ?? undefined);
     revalidatePath("/admin/team");
     return {
       status: "success",
-      message: `Invitation sent to ${created.email}. The account is listed as invited until AUTH-01 confirms acceptance.`,
+      message: `Invitation recorded for ${created.email}. No email is sent yet; the account stays listed as invited until someone accepts.`,
       fieldErrors: {},
     };
   } catch (error) {
@@ -209,10 +179,10 @@ export async function resendInviteAction(
   if (!UUID_PATTERN.test(userId)) return rowError("That account could not be found. Refresh the page and try again.");
 
   try {
-    const updated = await resendInvite(userId);
+    const updated = await resendInvite(userId, (await getStaffToken()) ?? undefined);
     revalidatePath("/admin/team");
     revalidatePath(`/admin/team/${userId}`);
-    return rowSuccess(`Invitation resent to ${updated.email}.`);
+    return rowSuccess(`Invitation re-recorded for ${updated.email}. No email is sent yet.`);
   } catch (error) {
     return rowFailure(error, "resend", userId);
   }
@@ -229,7 +199,7 @@ export async function recordTrainingAction(
   if (!UUID_PATTERN.test(userId)) return rowError("That account could not be found. Refresh the page and try again.");
 
   try {
-    const updated = await recordTrainingAcknowledgement(userId);
+    const updated = await recordTrainingAcknowledgement(userId, (await getStaffToken()) ?? undefined);
     revalidatePath("/admin/team");
     revalidatePath(`/admin/team/${userId}`);
     return rowSuccess(`Training acknowledgment recorded for ${updated.display_name}. The audit event includes the actor and timestamp.`);
