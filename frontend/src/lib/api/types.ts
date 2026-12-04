@@ -56,6 +56,68 @@ export type CategoryBalanceList = ListResponse<CategoryBalance> & {
   totals: BalanceTotals | null;
 };
 
+export type FundingSubcategory = {
+  id: string;
+  name: string;
+};
+
+// Proposed for API-01: the active catalog. `requires_description` marks the category whose expenses
+// must say what they were (DB-01's "Other"), so the browser never keys on a category code.
+export type FundingCategory = {
+  id: string;
+  code: string;
+  name: string;
+  requires_description: boolean;
+  // Empty when the category has none; when it has some, an expense must pick one.
+  subcategories: FundingSubcategory[];
+};
+
+// FE-07's proposed BE-01 request. An estimate only: nothing is saved.
+export type CoverageRequest = {
+  participant_id: string;
+  fiscal_year: FiscalYear;
+  category_id: string;
+  requested_amount: Money;
+};
+
+export type CoverageEstimate = {
+  requested_amount: Money;
+  covered_amount: Money;
+  out_of_pocket_amount: Money;
+  // Both are what is left after this estimate.
+  remaining_allocated_budget: Money;
+  // Null when no confirmed cap applies to the category.
+  remaining_category_cap: Money | null;
+};
+
+export const ocrStatuses = ["pending", "succeeded", "failed", "skipped"] as const;
+export type OcrStatus = (typeof ocrStatuses)[number];
+
+// FILE-01's upload response. It never carries a file URL; expenses reference the receipt by id.
+export type Receipt = {
+  id: string;
+  participant_id: string;
+  content_type: string;
+  byte_size: number;
+  ocr_status: OcrStatus;
+  created_at: IsoDateTime;
+};
+
+// API-02's create body. fiscal_year, coverage, and statuses are server-owned and never sent.
+export type ExpenseCreate = {
+  participant_id: string;
+  receipt_id: string | null;
+  start_date: IsoDate;
+  vendor_name: string | null;
+  total_amount: Money;
+  category_id: string | null;
+  subcategory_id: string | null;
+  other_category_desc: string | null;
+  // The worker's note; API-02 has no other worker-written note field.
+  family_informed_note: string | null;
+  source_kind: "worker";
+};
+
 export const expenseStatuses =["draft", "awaiting_worker_confirmation", "confirmed", "rejected", "voided"] as const;
 export type ExpenseStatus = (typeof expenseStatuses)[number];
 

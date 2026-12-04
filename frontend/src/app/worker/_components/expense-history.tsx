@@ -1,13 +1,11 @@
-import Link from "next/link";
-import { buttonStyles } from "@/components/button-styles";
+import type { ReactNode } from "react";
 import { Card } from "@/components/card";
 import { EmptyState } from "@/components/states";
 import { StatusBadge, type BadgeTone } from "@/components/status-badge";
 import { tableStyles as t } from "@/components/table-styles";
-import type { ExpenseRecord, ExpenseStatus, FiscalYear, ListResponse } from "@/lib/api/types";
+import type { ExpenseRecord, ExpenseSourceKind, ExpenseStatus, FiscalYear, ListResponse } from "@/lib/api/types";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { selectionHref } from "@/lib/selection";
 
 // Every lifecycle state keeps its own label; none collapse into "done".
 const statuses: Record<ExpenseStatus, { label: string; tone: BadgeTone }> = {
@@ -18,24 +16,27 @@ const statuses: Record<ExpenseStatus, { label: string; tone: BadgeTone }> = {
   voided: { label: "Voided", tone: "neutral" },
 };
 
-type TransactionHistoryProps = {
-  expenses: ListResponse<ExpenseRecord>;
-  participantId: string;
-  fiscalYear: FiscalYear;
+// Rows a worker didn't enter themselves; none of them can be changed from the worker screens.
+const otherSources: Record<Exclude<ExpenseSourceKind, "worker">, string> = {
+  admin: "Entered by an admin",
+  day_program_invoice: "From a day program invoice",
+  import: "Imported",
+  other: "From another source",
 };
 
-export function TransactionHistory({ expenses, participantId, fiscalYear }: TransactionHistoryProps) {
+type ExpenseHistoryProps = {
+  expenses: ListResponse<ExpenseRecord>;
+  fiscalYear: FiscalYear;
+  title: string;
+  description: string;
+  emptyAction?: ReactNode;
+};
+
+export function ExpenseHistory({ expenses, fiscalYear, title, description, emptyAction }: ExpenseHistoryProps) {
   if (expenses.items.length === 0) {
     return (
-      <Card title="Transaction history">
-        <EmptyState
-          title={`No expenses recorded for FY ${fiscalYear}`}
-          action={
-            <Link href={selectionHref("/worker/submit", { participantId, fiscalYear })} className={buttonStyles.primary}>
-              <span aria-hidden="true">+</span> Add expense
-            </Link>
-          }
-        >
+      <Card title={title}>
+        <EmptyState title={`No expenses recorded for FY ${fiscalYear}`} action={emptyAction}>
           Expenses and receipts for this participant will be listed here.
         </EmptyState>
       </Card>
@@ -43,7 +44,7 @@ export function TransactionHistory({ expenses, participantId, fiscalYear }: Tran
   }
 
   return (
-    <Card title="Transaction history" description="Expenses and receipts recorded for this fiscal year.">
+    <Card title={title} description={description}>
       <div className={t.scroll}>
         <table className={`${t.table} min-w-[720px]`}>
           <thead className={t.head}>
@@ -81,7 +82,12 @@ function ExpenseRow({ expense }: { expense: ExpenseRecord }) {
         {formatDate(expense.start_date)}
         {expense.end_date && <span className="block text-xs text-text-secondary">to {formatDate(expense.end_date)}</span>}
       </td>
-      <td className={`${t.cell} min-w-36`}>{expense.vendor_name ?? expense.other_category_desc ?? <span className="text-text-secondary">No description</span>}</td>
+      <td className={`${t.cell} min-w-36`}>
+        {expense.vendor_name ?? expense.other_category_desc ?? <span className="text-text-secondary">No description</span>}
+        {expense.source_kind !== "worker" && (
+          <span className="block text-xs text-text-secondary">{otherSources[expense.source_kind]} · read-only</span>
+        )}
+      </td>
       <td className={`${t.cell} min-w-44 max-w-56`}>
         {/* Seeded category names run long; clamp visually, keep the full name for screen readers and the tooltip. */}
         {expense.category_name ? (
@@ -99,7 +105,17 @@ function ExpenseRow({ expense }: { expense: ExpenseRecord }) {
         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
       </td>
       {/* shortcut: names the receipt but can't open it; link to FILE-01's signed URL (GET /receipts/{id}) once it exists. */}
-      <td className={`${t.cell} whitespace-nowrap`}>{expense.receipt_id ? "Attached" : <span className="text-text-secondary">No receipt</span>}</td>
+      <td className={`${t.cell} whitespace-nowrap`}>
+        {expense.receipt_id ? (
+          "Attached"
+        ) : (
+          <>
+            <span className="text-text-secondary">No receipt</span>
+            {/* The schema allows it; review follows up instead of the form blocking. */}
+            {expense.status !== "voided" && <span className="block text-xs text-status-warning-text">Follow-up in review</span>}
+          </>
+        )}
+      </td>
     </tr>
   );
 }
