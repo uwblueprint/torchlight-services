@@ -1,17 +1,24 @@
 // Fictional data only. Output still goes through parse.ts, so fixtures can't drift.
 // The session is a passport worker assigned to the first two participants.
-import type { ApiTransport } from "@/lib/api/client";
+// Writes live in memory until the dev server reloads.
+import type { ApiTransport, UploadTransport } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import type {
   BalanceTotals,
   CategoryBalance,
   CategoryBalanceList,
+  CoverageEstimate,
   ExpenseRecord,
+  FundingCategory,
   ListResponse,
   Money,
+  OcrStatus,
   ParticipantSummary,
+  Receipt,
   SignedMoney,
+  ValidationIssue,
 } from "@/lib/api/types";
+import { passportCategories } from "@/lib/passport-categories";
 
 const money = (value: string) => value as Money;
 const signedMoney = (value: string) => value as SignedMoney;
@@ -28,19 +35,26 @@ const participants: ParticipantSummary[] = [
 
 const assignedIds = new Set([ALEX, JORDAN]);
 
-const COMMUNITY = {
-  category_id: "00000000-0000-4000-8000-0000000000c4",
-  category_code: "p1-04",
-  category_name:
-    "Community activities e.g. participation in sporting/recreational activities, museums, park admissions, bowling, movies, etc.",
-};
-const CAMP = { category_id: "00000000-0000-4000-8000-0000000000c7", category_code: "p1-07", category_name: "Camp" };
-const TRANSPORTATION = {
-  category_id: "00000000-0000-4000-8000-0000000000c9",
-  category_code: "p1-09",
-  category_name: "Transportation provided by agency, taxis, parking, public transit (not annual)",
-};
-const TECHNOLOGY = { category_id: "00000000-0000-4000-8000-000000000c19", category_code: "p1-19", category_name: "Technology" };
+const fixtureId = (suffix: string) => `00000000-0000-4000-8000-${suffix.padStart(12, "0")}`;
+
+// DB-01 seeded the same transcription; "Other types (please specify)" (p1-13) is the one that needs a description.
+const catalog: FundingCategory[] = passportCategories.map((category) => ({
+  id: fixtureId(`c${category.id}`),
+  code: `p1-${String(category.id).padStart(2, "0")}`,
+  name: category.name,
+  requires_description: category.id === 13,
+  subcategories: (category.subcategories ?? []).map((name, index) => ({ id: fixtureId(`d${category.id}${index}`), name })),
+}));
+
+function balanceCategory(number: number) {
+  const category = catalog[number - 1];
+  return { category_id: category.id, category_code: category.code, category_name: category.name };
+}
+
+const COMMUNITY = balanceCategory(4);
+const CAMP = balanceCategory(7);
+const TRANSPORTATION = balanceCategory(9);
+const TECHNOLOGY = balanceCategory(19);
 
 type Budget = { totals: BalanceTotals; rows: CategoryBalance[] };
 
@@ -196,6 +210,9 @@ function list<T>(items: T[]): ListResponse<T> {
   return { items, total: items.length, next_cursor: null };
 }
 
+const MONEY_PATTERN = /^\d+\.\d{2}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 // Mirrors the API's checks: malformed ID 422, unknown 404, not assigned 403.
 function assignedParticipant(id: string): ParticipantSummary {
   if (!UUID_PATTERN.test(id)) {
@@ -207,11 +224,139 @@ function assignedParticipant(id: string): ParticipantSummary {
   return participant;
 }
 
-export const fixtureTransport: ApiTransport = async (path) => {
+// Stand-in for BE-01, in integer cents. Only the fake backend does money math.
+const cents = (amount: string) => BigInt(amount.replace(".", ""));
+function toMoney(value: bigint): Money {
+  const digits = value.toString().padStart(3, "0");
+  return money(`${digits.slice(0, -2)}.${digits.slice(-2)}`);
+}
+
+// No caps are confirmed, so only the category's remaining allocation limits coverage.
+function split(participantId: string, fiscalYear: number, categoryId: string | null, requested: Money): CoverageEstimate | null {
+  const row = budgets[participantId]?.[fiscalYear]?.rows.find((entry) => entry.category_id === categoryId);
+  if (!row) return null;
+  const remaining = cents(row.remaining_amount);
+  const available = remaining > BigInt(0) ? remaining : BigInt(0);
+  const covered = cents(requested) < available ? cents(requested) : available;
+  return {
+    requested_amount: requested,
+    covered_amount: toMoney(covered),
+    out_of_pocket_amount: toMoney(cents(requested) - covered),
+    remaining_allocated_budget: toMoney(available - covered),
+    remaining_category_cap: null,
+  };
+}
+
+const issue = (field: string, msg: string): ValidationIssue => ({ loc: ["body", field], msg, type: "value_error" });
+
+function estimate(body: Record<string, unknown>): CoverageEstimate {
+  const participant = assignedParticipant(String(body.participant_id));
+  const requested = String(body.requested_amount);
+  if (!MONEY_PATTERN.test(requested)) throw new ApiError(422, [issue("requested_amount", "Enter an amount with two decimal places.")]);
+  const result = split(participant.id, Number(body.fiscal_year), String(body.category_id), money(requested));
+  if (!result) throw new ApiError(404, `No allocation is recorded for this category in FY ${body.fiscal_year}.`);
+  return result;
+}
+
+const SERVER_OWNED = ["fiscal_year", "covered_amount", "out_of_pocket_amount", "status", "review_status"];
+
+function createExpense(body: Record<string, unknown>): ExpenseRecord {
+  const participant = assignedParticipant(String(body.participant_id));
+  const issues = SERVER_OWNED.filter((field) => field in body).map((field) => issue(field, "This field is set by the server."));
+  const text = (field: string) => (typeof body[field] === "string" ? (body[field] as string) : null);
+
+  const startDate = text("start_date") ?? "";
+  if (!DATE_PATTERN.test(startDate) || Number.isNaN(Date.parse(startDate))) issues.push(issue("start_date", "Enter a valid date."));
+  const total = text("total_amount") ?? "";
+  if (!MONEY_PATTERN.test(total)) issues.push(issue("total_amount", "Enter an amount with two decimal places."));
+  // Mirrors confirmed_amount_positive so the amount field's server-error path can be exercised; API-02 decides drafts.
+  else if (cents(total) === BigInt(0)) issues.push(issue("total_amount", "Enter an amount greater than zero."));
+
+  const category = catalog.find((entry) => entry.id === body.category_id) ?? null;
+  const description = text("other_category_desc");
+  if (body.category_id != null && !category) issues.push(issue("category_id", "Choose a category from the list."));
+  if (description !== null && description.trim() === "") issues.push(issue("other_category_desc", "Describe the expense or leave it out."));
+  if (category?.requires_description && !description?.trim()) issues.push(issue("other_category_desc", "Describe what this expense was for."));
+  if (category && category.subcategories.length > 0 && !category.subcategories.some((entry) => entry.id === body.subcategory_id)) {
+    issues.push(issue("subcategory_id", "Choose a subcategory for this category."));
+  }
+  if (body.subcategory_id != null && !category?.subcategories.length) issues.push(issue("subcategory_id", "This category has no subcategories."));
+  if (body.receipt_id != null && !UUID_PATTERN.test(String(body.receipt_id))) issues.push(issue("receipt_id", "Input should be a valid UUID"));
+  if (issues.length > 0) throw new ApiError(422, issues);
+
+  // shortcut: calendar year, the same provisional boundary as selection.ts; API-02 derives it server-side.
+  const fiscalYear = Number(startDate.slice(0, 4));
+  const coverage = split(participant.id, fiscalYear, category?.id ?? null, money(total));
+  const record: ExpenseRecord = {
+    id: crypto.randomUUID(),
+    participant_id: participant.id,
+    fiscal_year: fiscalYear,
+    receipt_id: text("receipt_id"),
+    category_id: category?.id ?? null,
+    category_name: category?.name ?? null,
+    other_category_desc: description,
+    source_kind: "worker",
+    vendor_name: text("vendor_name"),
+    start_date: startDate,
+    end_date: null,
+    total_amount: money(total),
+    // Without an allocation row nothing is covered; creating never fails on coverage.
+    covered_amount: coverage?.covered_amount ?? money("0.00"),
+    out_of_pocket_amount: coverage?.out_of_pocket_amount ?? money(total),
+    status: "draft",
+    review_status: "not_required",
+    created_at: new Date().toISOString(),
+  };
+  expenses.push(record);
+  return record;
+}
+
+const RECEIPT_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+// FILE-01's provisional default, enforced here so the 413 path can be exercised.
+const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
+
+// Runs in the browser. A file named with "upload-fail" fails to upload; "ocr-fail" uploads but can't be read.
+export const fixtureUpload: UploadTransport = async (_path, form, onProgress) => {
+  const file = form.get("file");
+  const participant = assignedParticipant(String(form.get("participant_id")));
+  if (!(file instanceof File)) throw new ApiError(422, [issue("file", "Field required")]);
+  for (const fraction of [0.2, 0.45, 0.7, 1]) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    onProgress(fraction);
+  }
+  if (file.name.includes("upload-fail")) throw new ApiError(503, "Receipt storage is unavailable.");
+  if (!RECEIPT_TYPES.includes(file.type)) throw new ApiError(415, "Upload a PDF, JPEG, PNG, or Word document.");
+  if (file.size > RECEIPT_MAX_BYTES) throw new ApiError(413, "Receipts can be at most 10 MB.");
+  const ocrStatus: OcrStatus = file.type.includes("word") ? "skipped" : file.name.includes("ocr-fail") ? "failed" : "pending";
+  return {
+    id: crypto.randomUUID(),
+    participant_id: participant.id,
+    content_type: file.type,
+    byte_size: file.size,
+    ocr_status: ocrStatus,
+    created_at: new Date().toISOString(),
+  } satisfies Receipt;
+};
+
+export const fixtureTransport: ApiTransport = async (path, body) => {
   const url = new URL(path, "http://fixtures.local");
   const fiscalYear = Number(url.searchParams.get("fiscal_year"));
 
+  if (body !== undefined) {
+    const fields = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    if (url.pathname === "/coverage") return estimate(fields);
+    if (url.pathname === "/expenses") return createExpense(fields);
+    throw new ApiError(501, `No fixture for POST ${url.pathname}`);
+  }
+
   if (url.pathname === "/participants") return list(participants.filter((entry) => assignedIds.has(entry.id)));
+  if (url.pathname === "/categories") return list(catalog);
 
   const match = url.pathname.match(/^\/participants\/([^/]+)\/(balances|expenses)$/);
   if (match) {
@@ -220,7 +365,9 @@ export const fixtureTransport: ApiTransport = async (path) => {
       const budget = budgets[participant.id]?.[fiscalYear];
       return { ...list(budget?.rows ?? []), totals: budget?.totals ?? null } satisfies CategoryBalanceList;
     }
-    return list(expenses.filter((row) => row.participant_id === participant.id && row.fiscal_year === fiscalYear));
+    // API-02 orders by start_date descending.
+    const rows = expenses.filter((row) => row.participant_id === participant.id && row.fiscal_year === fiscalYear);
+    return list(rows.toSorted((a, b) => b.start_date.localeCompare(a.start_date)));
   }
 
   // Unknown paths act like an unbuilt route instead of returning fake data.
