@@ -8,7 +8,7 @@ import { CloseIcon, MailIcon, SearchIcon, UserIcon } from "./team-icons";
 
 const fieldLabels: Record<InviteField, string> = {
   email: "Email",
-  display_name: "Full name",
+  display_name: "Name",
   role: "Role",
 };
 
@@ -31,7 +31,9 @@ export function AddTeamMemberModal({ approvedDomains, onClose, onInvited }: AddT
   const [state, formAction, pending] = useActionState(inviteWorkerAction, initialInviteFormState);
   const [role, setRole] = useState<UserRole>("passport_worker");
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  // Two inputs, one stored name: the action joins these into `display_name`.
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -99,7 +101,10 @@ export function AddTeamMemberModal({ approvedDomains, onClose, onInvited }: AddT
     .map((field) => [field, state.fieldErrors[field]] as const)
     .filter(([, message]) => Boolean(message));
   const domainList = approvedDomains.length > 0 ? approvedDomains.join(", ") : "none configured";
-  const canSubmit = email.trim().length > 0 && displayName.trim().length > 0 && !pending;
+  const canSubmit = email.trim().length > 0
+    && firstName.trim().length > 0
+    && lastName.trim().length > 0
+    && !pending;
 
   function closeFromBackdrop(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget && !pending) onClose();
@@ -165,25 +170,42 @@ export function AddTeamMemberModal({ approvedDomains, onClose, onInvited }: AddT
 
             <div className="team-form-grid">
               <div className="team-field">
-                <label htmlFor="team-member-name">Full name</label>
+                <label htmlFor="team-member-first-name">First name</label>
                 <input
                   aria-describedby={displayNameError ? "team-member-name-error" : undefined}
                   aria-invalid={displayNameError ? true : undefined}
                   aria-required="true"
-                  autoComplete="name"
-                  id="team-member-name"
-                  name="display_name"
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  placeholder={worker ? "e.g. Avery Example" : "e.g. Priya Desai"}
+                  autoComplete="given-name"
+                  id="team-member-first-name"
+                  name="first_name"
+                  onChange={(event) => setFirstName(event.target.value)}
+                  placeholder="e.g. Avery"
                   ref={nameRef}
                   required
                   type="text"
-                  value={displayName}
+                  value={firstName}
                 />
-                {displayNameError && <p className="team-field-error" id="team-member-name-error">{displayNameError}</p>}
               </div>
 
               <div className="team-field">
+                <label htmlFor="team-member-last-name">Last name</label>
+                <input
+                  aria-describedby={displayNameError ? "team-member-name-error" : undefined}
+                  aria-invalid={displayNameError ? true : undefined}
+                  aria-required="true"
+                  autoComplete="family-name"
+                  id="team-member-last-name"
+                  name="last_name"
+                  onChange={(event) => setLastName(event.target.value)}
+                  placeholder="e.g. Example"
+                  required
+                  type="text"
+                  value={lastName}
+                />
+              </div>
+              {displayNameError && <p className="team-field-error team-field-wide" id="team-member-name-error">{displayNameError}</p>}
+
+              <div className="team-field team-field-wide">
                 <label htmlFor="team-member-email">Email</label>
                 <input
                   aria-describedby={emailError ? "team-member-email-hint team-member-email-error" : "team-member-email-hint"}

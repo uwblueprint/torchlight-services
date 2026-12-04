@@ -43,7 +43,8 @@ export function onboardingSteps(user: OnboardingUser): OnboardingStep[] {
     {
       key: "invited",
       label: "Account invited",
-      detail: `Invitation recorded ${formatTimestamp(user.invited_at)}.`,
+      // formatTimestamp already ends with "a.m."/"p.m.", so no extra full stop here.
+      detail: `Invitation recorded ${formatTimestamp(user.invited_at)}`,
       complete: true,
     },
     {

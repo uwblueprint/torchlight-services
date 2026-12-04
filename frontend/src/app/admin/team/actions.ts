@@ -130,7 +130,10 @@ export async function inviteWorkerAction(
   if (!admin || admin.role !== "admin" || admin.status !== "active") return sessionFormError();
 
   const email = normalizeEmail(readValue(formData, "email"));
-  const displayName = readValue(formData, "display_name").trim();
+  const firstName = readValue(formData, "first_name").trim();
+  const lastName = readValue(formData, "last_name").trim();
+  // The API stores one name, so the two fields are joined here and nowhere else.
+  const displayName = `${firstName} ${lastName}`.trim().replace(/\s+/g, " ");
   const role = roleFromForm(readValue(formData, "role"));
   const fieldErrors: InviteFieldErrors = {};
 
@@ -140,10 +143,12 @@ export async function inviteWorkerAction(
     fieldErrors.email = "Enter an email address like name@torchlight.example.";
   }
 
-  if (!displayName) {
-    fieldErrors.display_name = "Enter the team member's full name.";
+  if (!firstName) {
+    fieldErrors.display_name = "Enter the team member's first name.";
+  } else if (!lastName) {
+    fieldErrors.display_name = "Enter the team member's last name.";
   } else if (displayName.length > MAX_DISPLAY_NAME) {
-    fieldErrors.display_name = `Keep the full name to ${MAX_DISPLAY_NAME} characters or fewer.`;
+    fieldErrors.display_name = `Keep the name to ${MAX_DISPLAY_NAME} characters or fewer.`;
   }
 
   if (!role) fieldErrors.role = "Choose a role.";

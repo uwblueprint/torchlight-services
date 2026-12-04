@@ -399,6 +399,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .team-role-toggle button:hover { color: var(--color-text-body); }
 .team-role-toggle button.is-active { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: 0 1px 3px rgb(24 24 27 / 10%); }
 .team-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.team-field-wide { grid-column: 1 / -1; }
 .team-field { display: grid; min-width: 0; gap: 6px; margin-bottom: 17px; }
 .team-field label { color: var(--color-text-body); font-size: 12px; font-weight: 600; }
 .team-optional { color: var(--color-text-tertiary); font-weight: 400; }
