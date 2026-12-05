@@ -252,9 +252,13 @@ def _user(status: UserStatus = UserStatus.ACTIVE, role: UserRole = UserRole.ADMI
 class _FakeSession:
     def __init__(self, user: User | None) -> None:
         self._user = user
+        self.commits = 0
 
     async def scalar(self, *args: object, **kwargs: object) -> User | None:
         return self._user
+
+    async def commit(self) -> None:
+        self.commits += 1
 
 
 def _client(monkeypatch: pytest.MonkeyPatch, user: User | None) -> AsyncClient:
@@ -315,6 +319,46 @@ async def test_session_endpoint_returns_the_user_shape_the_frontend_parses(
     assert set(body) == {"id", "display_name", "email", "role", "status"}
     assert body["role"] == "admin"
     assert body["status"] == "active"
+
+
+async def test_session_endpoint_records_that_the_account_was_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = _user()
+    async with _client(monkeypatch, user) as client:
+        response = await client.get("/api/v1/auth/session", headers={"Authorization": "Bearer x"})
+
+    assert response.status_code == 200
+    assert user.last_active_at is not None
+    assert user.last_active_at <= datetime.now(UTC)
+
+
+async def test_session_endpoint_does_not_rewrite_activity_inside_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = datetime.now(UTC) - timedelta(minutes=1)
+    user = _user()
+    user.last_active_at = seen
+
+    async with _client(monkeypatch, user) as client:
+        response = await client.get("/api/v1/auth/session", headers={"Authorization": "Bearer x"})
+
+    assert response.status_code == 200
+    assert user.last_active_at == seen
+
+
+async def test_session_endpoint_refreshes_activity_after_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stale = datetime.now(UTC) - timedelta(hours=2)
+    user = _user()
+    user.last_active_at = stale
+
+    async with _client(monkeypatch, user) as client:
+        response = await client.get("/api/v1/auth/session", headers={"Authorization": "Bearer x"})
+
+    assert response.status_code == 200
+    assert user.last_active_at > stale
 
 
 async def test_invitations_reject_a_worker_and_an_anonymous_caller(

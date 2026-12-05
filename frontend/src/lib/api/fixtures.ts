@@ -150,12 +150,15 @@ type FixtureState = {
   auditEvents: FixtureAuditEvent[];
 };
 
-const FIXTURE_STATE_VERSION = 2;
+const FIXTURE_STATE_VERSION = 3;
 const globalForFixtures = globalThis as typeof globalThis & {
   __torchlightFixtureState?: { version: number; state: FixtureState };
 };
 
 function createFixtureState(): FixtureState {
+  // Last-seen times are relative to the mock server's start, so the directory shows the
+  // Today / Yesterday / date mix the Figma frame does instead of a stale fixed date.
+  const seen = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
   const users: OnboardingUser[] = [
     {
       id: "00000000-0000-4000-8000-000000000101",
@@ -164,6 +167,7 @@ function createFixtureState(): FixtureState {
       role: "passport_worker",
       status: "invited",
       invited_at: "2026-09-18T14:00:00Z",
+      last_active_at: null,
       open_assignment_count: 0,
       training_acknowledgement: null,
     },
@@ -174,6 +178,7 @@ function createFixtureState(): FixtureState {
       role: "passport_worker",
       status: "active",
       invited_at: "2026-09-12T15:20:00Z",
+      last_active_at: seen(3),
       open_assignment_count: 2,
       training_acknowledgement: {
         acknowledged_at: "2026-10-02T15:10:00Z",
@@ -190,6 +195,7 @@ function createFixtureState(): FixtureState {
       role: "passport_worker",
       status: "suspended",
       invited_at: "2026-08-21T13:05:00Z",
+      last_active_at: seen(120),
       open_assignment_count: 1,
       training_acknowledgement: {
         acknowledged_at: "2026-09-30T17:05:00Z",
@@ -206,6 +212,7 @@ function createFixtureState(): FixtureState {
       role: "passport_worker",
       status: "active",
       invited_at: "2026-10-15T18:40:00Z",
+      last_active_at: seen(26),
       open_assignment_count: 0,
       training_acknowledgement: null,
     },
@@ -216,6 +223,7 @@ function createFixtureState(): FixtureState {
       role: "passport_worker",
       status: "deactivated",
       invited_at: "2026-08-01T16:30:00Z",
+      last_active_at: seen(1440),
       open_assignment_count: 0,
       training_acknowledgement: {
         acknowledged_at: "2026-09-12T14:30:00Z",
@@ -232,6 +240,7 @@ function createFixtureState(): FixtureState {
       role: "admin",
       status: "active",
       invited_at: "2026-09-10T15:10:00Z",
+      last_active_at: seen(2),
       open_assignment_count: 0,
       training_acknowledgement: {
         acknowledged_at: "2026-10-03T16:20:00Z",
@@ -248,6 +257,7 @@ function createFixtureState(): FixtureState {
       role: "admin",
       status: "active",
       invited_at: "2026-10-01T17:45:00Z",
+      last_active_at: seen(30),
       open_assignment_count: 0,
       training_acknowledgement: null,
     },
@@ -372,6 +382,7 @@ export const fixtureTransport: ApiTransport = async (path, request) => {
       role: input.role,
       status: "invited",
       invited_at: now,
+      last_active_at: null,
       open_assignment_count: 0,
       training_acknowledgement: null,
     };

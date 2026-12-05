@@ -47,6 +47,9 @@ class User(UUIDPrimaryKey, Base):
     role: Mapped[str]
     status: Mapped[str]
     deactivated_at: Mapped[datetime | None]
+    # Stamped by the session lookup, so the directory can show real activity rather than the
+    # invitation date. NULL until the account is first seen signed in.
+    last_active_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = created_at()
     updated_at: Mapped[datetime] = updated_at()
 

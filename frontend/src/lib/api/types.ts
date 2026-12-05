@@ -108,6 +108,7 @@ export type TrainingAcknowledgement = {
 
 export type OnboardingUser = User & {
   invited_at: IsoDateTime;
+  last_active_at: IsoDateTime | null;
   open_assignment_count: number;
   training_acknowledgement: TrainingAcknowledgement | null;
 };

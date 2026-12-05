@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { OnboardingUser, UserRole } from "@/lib/api/types";
-import { formatShortDate, formatTimestamp } from "@/lib/dates";
+import { formatLastActive, formatTimestamp } from "@/lib/dates";
 import { TRAINING_RECORDING_AVAILABLE, userStatusLabels } from "@/lib/onboarding";
 import { AddTeamMemberModal } from "./add-team-member-modal";
 import { ChevronRightIcon, CloseIcon, PlusIcon, SearchIcon } from "./team-icons";
@@ -63,10 +63,6 @@ function attentionFor(user: OnboardingUser): { label: string; tone: AttentionTon
       : { label: "Training not recorded", tone: "muted" };
   }
   return { label: "On track", tone: "success" };
-}
-
-function lastUpdate(user: OnboardingUser): string {
-  return user.training_acknowledgement?.acknowledged_at ?? user.invited_at;
 }
 
 export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
@@ -252,14 +248,13 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
                     <th scope="col">Email</th>
                     <th scope="col">Participants</th>
                     <th scope="col">Needs attention</th>
-                    <th scope="col">Last update</th>
+                    <th scope="col">Last active</th>
                     <th scope="col"><span className="onboarding-sr-only">Open</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((user) => {
                     const attention = attentionFor(user);
-                    const updatedAt = lastUpdate(user);
                     return <tr key={user.id}>
                       <td>
                         <Link className="team-person-name" href={`/admin/team/${user.id}`}>{user.display_name}</Link>
@@ -274,9 +269,15 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
                         <span className={`team-attention is-${attention.tone}`}>{attention.label}</span>
                       </td>
                       <td>
-                        <time className="team-last-update" dateTime={updatedAt} title={formatTimestamp(updatedAt)}>
-                          {formatShortDate(updatedAt)}
-                        </time>
+                        {user.last_active_at
+                          ? <time
+                            className="team-last-update"
+                            dateTime={user.last_active_at}
+                            title={formatTimestamp(user.last_active_at)}
+                          >
+                            {formatLastActive(user.last_active_at)}
+                          </time>
+                          : <span className="team-last-update">{formatLastActive(null)}</span>}
                         <span className="team-last-update-label">
                           {user.training_acknowledgement ? "Training" : userStatusLabels[user.status]}
                         </span>

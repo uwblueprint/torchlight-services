@@ -150,6 +150,7 @@ async def test_invites_record_an_invited_account_and_an_audit_event(
         "role",
         "status",
         "invited_at",
+        "last_active_at",
         "open_assignment_count",
         "training_acknowledgement",
     }

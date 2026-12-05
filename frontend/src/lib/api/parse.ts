@@ -143,6 +143,7 @@ const trainingAcknowledgement = object<TrainingAcknowledgement>({
 export const onboardingUser = object<OnboardingUser>({
   ...userShape,
   invited_at: isoDateTime,
+  last_active_at: nullable(isoDateTime),
   open_assignment_count: count,
   training_acknowledgement: nullable(trainingAcknowledgement),
 });

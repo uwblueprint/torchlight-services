@@ -6,6 +6,7 @@ has an open assignment.
 """
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +21,11 @@ __all__ = [
     "find_by_id",
     "normalize_email",
     "open_assignment_count",
+    "record_activity",
 ]
+
+# A page load makes several session lookups, so only the first one in a window writes the row.
+ACTIVITY_INTERVAL = timedelta(minutes=5)
 
 
 async def find_by_email(session: AsyncSession, email: str) -> User | None:
@@ -50,3 +55,16 @@ def email_domain(email: str) -> str:
 def approved_domain(email: str, approved_domains: tuple[str, ...]) -> bool:
     """An approved domain permits an invitation; it never grants a role or participant access."""
     return email_domain(email) in approved_domains
+
+
+async def record_activity(
+    session: AsyncSession, user: User, now: datetime | None = None
+) -> bool:
+    """Stamp `last_active_at`, at most once per interval; report whether it was written."""
+    moment = now or datetime.now(UTC)
+    previous = user.last_active_at
+    if previous is not None and moment - previous < ACTIVITY_INTERVAL:
+        return False
+    user.last_active_at = moment
+    await session.commit()
+    return True
