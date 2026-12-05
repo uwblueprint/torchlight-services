@@ -288,7 +288,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .team-last-update-label { display: block; margin-top: 2px; color: var(--color-text-tertiary); font-size: 9px; }
 .team-row-chevron { position: relative; z-index: 1; display: inline-grid; width: 30px; height: 30px; place-items: center; border-radius: 6px; color: var(--color-text-tertiary); }
 .team-row-chevron:hover { background: var(--color-bg-field); color: var(--color-brand-primary); }
-.team-result-count { margin: 15px 0 0; color: var(--color-text-tertiary); font-size: 10px; }
+.team-table-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 15px; }
+.team-result-count { margin: 0; color: var(--color-text-tertiary); font-size: 10px; }
+.team-pagination { display: flex; align-items: center; gap: 4px; }
+.team-pagination button { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 6px; color: var(--color-text-secondary); font-size: 13px; cursor: pointer; }
+.team-pagination button:hover:not(:disabled) { background: var(--color-bg-field); color: var(--color-text-primary); }
+.team-pagination button:disabled { opacity: .45; color: var(--color-text-tertiary); cursor: default; }
+.team-pagination [aria-current="page"] { display: grid; min-width: 26px; height: 26px; place-items: center; border-radius: 6px; background: var(--color-bg-field); color: var(--color-text-primary); font-size: 10px; font-weight: 600; }
 .team-empty { max-width: 520px; padding: 44px 8px; }
 .team-empty h3 { margin: 0; color: var(--color-text-primary); font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
 .team-empty p { margin: 7px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 1.6; }
@@ -448,6 +454,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .team-empty { padding: 34px 4px; }
   .team-table { min-width: 700px; }
   .team-scroll-hint { display: block; margin: 0 0 8px; color: var(--color-text-tertiary); font-size: 10px; line-height: 1.5; }
+  .team-table-footer { flex-wrap: wrap; }
   .team-modal-backdrop { align-items: stretch; padding: 0; }
   .team-modal { display: flex; width: 100%; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; border: 0; border-radius: 0; }
   .team-modal > form { display: flex; min-height: 0; flex: 1; flex-direction: column; }

@@ -25,6 +25,9 @@ const tabs: { key: TeamTab; label: string }[] = [
   { key: "archived", label: "Archived" },
 ];
 
+// The design pages the directory; ten rows keeps the table on one screen at 1440px.
+const PAGE_SIZE = 10;
+
 const emptyCopy: Record<TeamTab, { title: string; body: string }> = {
   passport_worker: {
     title: "No passport workers yet",
@@ -70,6 +73,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
   const [activeTab, setActiveTab] = useState<TeamTab>("passport_worker");
   const [query, setQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("alphabetical");
+  const [page, setPage] = useState(1);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const closeInvite = useCallback(() => setInviteOpen(false), []);
@@ -89,6 +93,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
     }
     event.preventDefault();
     setActiveTab(tabs[next].key);
+    setPage(1);
     tabRefs.current[next]?.focus();
   }
 
@@ -125,6 +130,15 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
     });
   }, [activeTab, query, sortOrder, users]);
 
+  // Paging runs over the rows the directory already holds, so the footer count always matches
+  // what the table is showing. Each filter control resets to the first page as it changes.
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const firstRow = (currentPage - 1) * PAGE_SIZE;
+  const visibleRows = rows.slice(firstRow, firstRow + PAGE_SIZE);
+  // "Showing 1–4 of 4", but a lone row reads better as "Showing 1 of 1".
+  const rangeLabel = `${firstRow + 1}${visibleRows.length > 1 ? `–${firstRow + visibleRows.length}` : ""} of ${rows.length}`;
+
   const tabCount = counts[activeTab];
   const emptyTab = tabCount === 0;
   const emptySearch = !emptyTab && rows.length === 0;
@@ -133,9 +147,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
   return <>
     <header className="team-header">
       <div className="team-header-copy">
-        <p className="stub-eyebrow">Torchlight Admin · Staff access</p>
         <h1>Team</h1>
-        <p>Invite staff, review account status, and keep onboarding and training on track.</p>
       </div>
       <div className="team-header-actions">
         <button className="team-add-button" onClick={() => setInviteOpen(true)} type="button">
@@ -157,7 +169,10 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             className={`team-tab${selected ? " is-active" : ""}`}
             id={`team-tab-${tab.key}`}
             key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
+            onClick={() => {
+              setActiveTab(tab.key);
+              setPage(1);
+            }}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
             ref={(element) => { tabRefs.current[index] = element; }}
             role="tab"
@@ -181,7 +196,10 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             <SearchIcon />
             <span className="onboarding-sr-only">Search team members</span>
             <input
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
               placeholder="Search by name or email"
               type="search"
               value={query}
@@ -191,7 +209,10 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             <span>Sort:</span>
             <select
               aria-label="Sort team members"
-              onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+              onChange={(event) => {
+                setSortOrder(event.target.value as SortOrder);
+                setPage(1);
+              }}
               value={sortOrder}
             >
               <option value="alphabetical">Alphabetical</option>
@@ -236,7 +257,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((user) => {
+                  {visibleRows.map((user) => {
                     const attention = attentionFor(user);
                     const updatedAt = lastUpdate(user);
                     return <tr key={user.id}>
@@ -274,9 +295,30 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
                 </tbody>
               </table>
             </div>
-            <p className="team-result-count" role="status">
-              Showing {rows.length} of {tabCount} {tabCount === 1 ? "person" : "people"}
-            </p>
+            <div className="team-table-footer">
+              <p className="team-result-count" role="status">
+                Showing {rangeLabel}
+              </p>
+              <nav aria-label="Team pages" className="team-pagination">
+                <button
+                  aria-label="Previous page"
+                  disabled={currentPage === 1}
+                  onClick={() => setPage(currentPage - 1)}
+                  type="button"
+                >
+                  ‹
+                </button>
+                <span aria-current="page">{currentPage}</span>
+                <button
+                  aria-label="Next page"
+                  disabled={currentPage === pageCount}
+                  onClick={() => setPage(currentPage + 1)}
+                  type="button"
+                >
+                  ›
+                </button>
+              </nav>
+            </div>
           </>
         )}
       </div>
