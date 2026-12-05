@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OnboardingUser, UserRole } from "@/lib/api/types";
 import { formatShortDate, formatTimestamp } from "@/lib/dates";
-import { userStatusLabels } from "@/lib/onboarding";
+import { TRAINING_RECORDING_AVAILABLE, userStatusLabels } from "@/lib/onboarding";
 import { AddTeamMemberModal } from "./add-team-member-modal";
 import { ChevronRightIcon, CloseIcon, PlusIcon, SearchIcon } from "./team-icons";
 
@@ -51,7 +51,13 @@ function attentionFor(user: OnboardingUser): { label: string; tone: AttentionTon
   if (user.role === "passport_worker" && user.open_assignment_count === 0) {
     return { label: "No participants", tone: "warning" };
   }
-  if (!user.training_acknowledgement) return { label: "Training due", tone: "warning" };
+  if (!user.training_acknowledgement) {
+    // Nothing can record the acknowledgment yet, so this states what the record holds rather than
+    // asking for an action the UI cannot offer.
+    return TRAINING_RECORDING_AVAILABLE
+      ? { label: "Training due", tone: "warning" }
+      : { label: "Training not recorded", tone: "muted" };
+  }
   return { label: "On track", tone: "success" };
 }
 

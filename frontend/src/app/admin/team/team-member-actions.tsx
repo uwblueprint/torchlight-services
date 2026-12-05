@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { OnboardingUser } from "@/lib/api/types";
+import { TRAINING_RECORDING_AVAILABLE } from "@/lib/onboarding";
 import { initialRowActionState } from "./form-state";
 import { recordTrainingAction, resendInviteAction } from "./actions";
 
@@ -10,20 +11,23 @@ type TeamMemberActionsProps = {
   resendAvailable: boolean;
 };
 
-// The training-recording endpoint is still a stub that answers 501, so offering the action would
-// put a button on every active member that can only fail. Flip this on when the endpoint lands.
-const trainingRecordingAvailable = false;
-
 export function TeamMemberActions({ user, resendAvailable }: TeamMemberActionsProps) {
   const [resendState, resendAction, resendPending] = useActionState(resendInviteAction, initialRowActionState);
   const [trainingState, trainingAction, trainingPending] = useActionState(recordTrainingAction, initialRowActionState);
 
   const canResend = resendAvailable && user.status === "invited";
-  const canRecordTraining = trainingRecordingAvailable && user.status === "active" && !user.training_acknowledgement;
+  const canRecordTraining = TRAINING_RECORDING_AVAILABLE && user.status === "active" && !user.training_acknowledgement;
   const hasMessage = resendState.status !== "idle" || trainingState.status !== "idle";
 
   if (!canResend && !canRecordTraining && !hasMessage) {
-    return <p className="team-action-empty">No onboarding actions are waiting for this account.</p>;
+    // Name the missing capability instead of implying the account has no open work: an invited
+    // account still needs delivery, and an active one still has no acknowledgment on record.
+    const reason = !resendAvailable && user.status === "invited"
+      ? "Invites cannot be resent until email delivery is wired up, so nothing was offered here."
+      : !TRAINING_RECORDING_AVAILABLE && user.status === "active" && !user.training_acknowledgement
+        ? "Recording a training acknowledgment is not available yet, so this step stays open."
+        : "No onboarding actions are waiting for this account.";
+    return <p className="team-action-empty">{reason}</p>;
   }
 
   return (

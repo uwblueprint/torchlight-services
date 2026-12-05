@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { forbidden } from "next/navigation";
 import { getSession, mocksEnabled } from "@/lib/api/client";
+import { ApiResponseError } from "@/lib/api/errors";
 import type { User } from "@/lib/api/types";
 import { DEMO_ADMIN } from "@/lib/demo-admin";
 
@@ -25,7 +26,15 @@ export async function getAdminSession(): Promise<User | null> {
   const token = await getStaffToken();
   if (!token) return null;
 
-  return getSession(token);
+  try {
+    return await getSession(token);
+  } catch (error) {
+    // A refused or failed session lookup means the session cannot be verified, which is the same
+    // answer as "not signed in": fail closed and let the forbidden screen explain it. A body that
+    // breaks the contract is a real bug, so it keeps its 500.
+    if (error instanceof ApiResponseError) throw error;
+    return null;
+  }
 }
 
 export async function requireAdmin(): Promise<User> {

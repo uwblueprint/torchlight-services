@@ -21,12 +21,6 @@ Copy `.env.example` to `.env.local`.
 
 With mocks off, a failed or malformed response throws `ApiError` or `ApiResponseError`; it never falls back to fixtures.
 
-The Team screen runs on AUTH-01's contract: `getAdminSession()` forwards the `torchlight_session` cookie to `GET /api/v1/auth/session`, and the production build rejects fixtures. With mocks on (`NEXT_PUBLIC_USE_MOCKS=true`), a fixture transport keeps invites and training acknowledgements in memory, sends no email, and resets when the dev server restarts. The staff directory read (`GET /api/v1/users/onboarding`) is still unimplemented, so the full screen needs mocks until that endpoint lands. `/onboarding` redirects to `/admin/team`; member detail lives at `/admin/team/[id]`.
-
-## Brand assets and design tokens
-
-The shared palette is defined in `src/app/globals.css` as `--color-*` tokens and documented in [`docs/design/README.md`](../docs/design/README.md). Brand images live in `public/brand/`; the flame mark is used in the app header and is the source for the multi-size tab icon at `src/app/favicon.ico`. The full wordmark is reserved for larger placements. The color and brand sheets in `docs/design/reference/` are reference material, not served app assets.
-
 ## Checks
 
 ```bash

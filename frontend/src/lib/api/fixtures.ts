@@ -345,6 +345,8 @@ export const fixtureTransport: ApiTransport = async (path, request) => {
       users: list(state.users),
       approved_email_domains: [...APPROVED_EMAIL_DOMAINS],
       training_material: TRAINING_MATERIAL,
+      // The fixture transport records the retry, so the dev preview offers Resend. The real API
+      // reports false until AUTH-02 can deliver mail (API-01), which also documents that value.
       resend_available: true,
     };
   }

@@ -13,10 +13,9 @@ export const userStatusLabels: Record<UserStatus, string> = {
   deactivated: "Deactivated",
 };
 
-export const inviteRoleOptions: { value: UserRole; label: string }[] = [
-  { value: "passport_worker", label: "Passport worker" },
-  { value: "admin", label: "Admin" },
-];
+// Recording an acknowledgment still answers 501 on the backend, so screens must not present a
+// missing acknowledgment as work an admin can clear from here. Flip this on when it lands.
+export const TRAINING_RECORDING_AVAILABLE = false;
 
 export function userInitials(displayName: string): string {
   const initials = displayName
