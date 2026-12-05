@@ -19,6 +19,7 @@ from app.api import deps
 from app.api.v1.endpoints.users import InvitationRequest
 from app.core.config import Settings
 from app.core.security import (
+    FORCED_REFRESH_COOLDOWN_SECONDS,
     JwksCache,
     ProviderUnavailableError,
     StaffIdentity,
@@ -188,6 +189,34 @@ async def test_unknown_key_fails_after_one_refresh() -> None:
         )
 
     assert len(calls) == 2
+
+
+async def test_caps_forced_refreshes_when_tokens_carry_invented_key_ids() -> None:
+    key, attacker = _private_key(), _private_key()
+    calls: list[str] = []
+    clock = [1000.0]
+
+    async def fetch(url: str) -> dict:
+        calls.append(url)
+        return {"keys": [_jwk(key)]}
+
+    cache = JwksCache("https://keys.test/jwks.json", 600, fetch=fetch, clock=lambda: clock[0])
+
+    # Anyone can sign a token with any key id it likes, so repeated misses must not each
+    # become an outbound fetch to the provider.
+    for _ in range(5):
+        with pytest.raises(TokenVerificationError):
+            await verify_staff_token(
+                _token(attacker, "invented"), settings=_settings(), cache=cache
+            )
+
+    assert len(calls) == 2  # the initial fetch plus one forced refresh
+
+    clock[0] += FORCED_REFRESH_COOLDOWN_SECONDS + 1
+    with pytest.raises(TokenVerificationError):
+        await verify_staff_token(_token(attacker, "invented"), settings=_settings(), cache=cache)
+
+    assert len(calls) == 3  # allowed again once the cooldown has elapsed
 
 
 async def test_fails_closed_when_the_provider_is_not_configured() -> None:
