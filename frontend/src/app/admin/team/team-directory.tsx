@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { OnboardingUser, UserRole } from "@/lib/api/types";
 import { formatLastActive, formatTimestamp } from "@/lib/dates";
-import { TRAINING_RECORDING_AVAILABLE, userStatusLabels } from "@/lib/onboarding";
+import { TRAINING_RECORDING_AVAILABLE } from "@/lib/onboarding";
 import { AddTeamMemberModal } from "./add-team-member-modal";
 import { ChevronRightIcon, CloseIcon, PlusIcon, SearchIcon } from "./team-icons";
 
@@ -202,7 +202,6 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             />
           </label>
           <label className="team-sort">
-            <span>Sort:</span>
             <select
               aria-label="Sort team members"
               onChange={(event) => {
@@ -278,9 +277,6 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
                             {formatLastActive(user.last_active_at)}
                           </time>
                           : <span className="team-last-update">{formatLastActive(null)}</span>}
-                        <span className="team-last-update-label">
-                          {user.training_acknowledgement ? "Training" : userStatusLabels[user.status]}
-                        </span>
                       </td>
                       <td>
                         <Link

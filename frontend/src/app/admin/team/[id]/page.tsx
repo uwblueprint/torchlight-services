@@ -16,7 +16,7 @@ import { TeamLoadError } from "../team-load-error";
 import { TeamMemberActions } from "../team-member-actions";
 
 export const metadata: Metadata = {
-  title: "Team member · Torchlight Passport",
+  title: "Team member · Torchlight Beacon",
 };
 
 // Same guard as the directory: resolve the session before anything renders.

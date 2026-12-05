@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Torchlight Passport · Developer Handoff",
+  title: "Torchlight Beacon",
   description: "Low-fidelity implementation stubs for the Torchlight Passport worker and admin workflows.",
 };
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PortalNavIcon } from "@/components/portal-icons";
 
 export type PortalLink = {
   href: string;
@@ -22,7 +23,7 @@ export function PortalNav({ audience, links }: { audience: string; links: Portal
         href={link.href}
         key={link.href}
       >
-        <span className="portal-nav-icon" aria-hidden="true">{link.label.slice(0, 1)}</span>{link.label}<span className="portal-nav-arrow" aria-hidden="true">→</span>
+        <span className="portal-nav-icon"><PortalNavIcon href={link.href} /></span>{link.label}
       </Link>;
     })}
   </nav>;

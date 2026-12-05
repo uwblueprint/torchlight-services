@@ -5,7 +5,7 @@ import { TeamContent } from "./team-content";
 import { TeamSkeleton } from "./team-skeleton";
 
 export const metadata: Metadata = {
-  title: "Team · Torchlight Passport",
+  title: "Team · Torchlight Beacon",
 };
 
 // The AUTH-01 guard reads the session cookie, so this route is resolved per request and must
