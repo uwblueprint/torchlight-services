@@ -1,6 +1,6 @@
 # Torchlight web app
 
-This Next.js app contains navigable worker and admin workflow previews using fabricated sample values only. Pages are not wired to the API yet; the typed client they will use is in `src/lib/api/`. Do not use the app with real participant information.
+This Next.js app contains navigable worker and admin workflow previews using fabricated sample values only. Most pages are not wired to the API yet; team management and worker onboarding run against the dev fixture transport, and the typed client they will use is in `src/lib/api/`. Do not use the app with real participant information.
 
 ## Run
 
@@ -37,7 +37,7 @@ Screen tickets, one per route in the current stub set. Shared money, list, state
 
 | Ticket | Screen | Route |
 |---|---|---|
-| FE-02 | Worker onboarding | `/onboarding` |
+| FE-02 | Team directory & worker onboarding | `/admin/team`, `/admin/team/[id]` |
 | FE-03 | Sign-in, session, and role routing | `/login`, `/` |
 | FE-04 | Funding & activity | `/worker/dashboard` |
 | FE-05 | Add an expense | `/worker/submit` |
