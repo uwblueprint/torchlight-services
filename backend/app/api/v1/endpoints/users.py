@@ -20,7 +20,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import normalize_email
 from app.db.models.identity import User, UserRole, UserStatus
 from app.db.session import get_session
-from app.services import audit
+from app.services import audit, staff
 from app.services.staff import approved_domain, find_by_email, find_by_id, open_assignment_count
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -30,6 +30,10 @@ MAX_EMAIL_LENGTH = 254
 MAX_DISPLAY_NAME = 120
 
 DUPLICATE_EMAIL = "A staff account with this email already exists."
+
+# The material the onboarding checklist refers to. AUDIT-LOG-01 owns the acknowledgment record
+# and, with it, the authoritative name of what staff are acknowledging.
+TRAINING_MATERIAL = "Privacy, receipts, and expense expectations"
 
 
 def _field_error(field: str, message: str) -> HTTPException:
@@ -75,6 +79,23 @@ class StaffMemberResponse(BaseModel):
     training_acknowledgement: None  # AUDIT-LOG-01 owns the record behind this field.
 
 
+class OnboardingUserList(BaseModel):
+    """`ListResponse` as the frontend parses it; there is no paging for a few dozen staff yet."""
+
+    items: list[StaffMemberResponse]
+    total: int
+    next_cursor: str | None = None
+
+
+class OnboardingOverviewResponse(BaseModel):
+    """The `OnboardingOverview` shape FE-02 renders the team directory from."""
+
+    users: OnboardingUserList
+    approved_email_domains: list[str]
+    training_material: str
+    resend_available: bool
+
+
 async def _response(session: AsyncSession, user: User) -> StaffMemberResponse:
     return StaffMemberResponse(
         id=user.id,
@@ -86,6 +107,41 @@ async def _response(session: AsyncSession, user: User) -> StaffMemberResponse:
         invited_at=user.created_at,
         open_assignment_count=await open_assignment_count(session, user.id),
         training_acknowledgement=None,
+    )
+
+
+@router.get("/onboarding", response_model=OnboardingOverviewResponse)
+async def read_onboarding_overview(
+    _: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> OnboardingOverviewResponse:
+    """API-01: the team directory, replacing the fixture FE-01 invented for it.
+
+    Admin-only: the directory exposes every staff email, role, and account status. Ordering is
+    by display name with the id as a tiebreak, and the client filters and sorts from there.
+    """
+    entries = await staff.directory(session)
+    items = [
+        StaffMemberResponse(
+            id=entry.user.id,
+            display_name=entry.user.display_name,
+            email=entry.user.email,
+            role=entry.user.role,
+            status=entry.user.status,
+            invited_at=entry.user.created_at,
+            open_assignment_count=entry.open_assignment_count,
+            training_acknowledgement=None,
+        )
+        for entry in entries
+    ]
+    return OnboardingOverviewResponse(
+        users=OnboardingUserList(items=items, total=len(items)),
+        approved_email_domains=list(settings.approved_staff_domains),
+        training_material=TRAINING_MATERIAL,
+        # AUTH-02 turns this on: until an invitation can actually be delivered, offering
+        # "resend" would promise an email this API does not send.
+        resend_available=False,
     )
 
 

@@ -1,6 +1,6 @@
 # Backend implementation map
 
-The backend currently contains the FastAPI app, PostgreSQL session setup, a database-backed health route, the DB-01 core schema (`app/db/models/`, migration `alembic/versions/0001_db_01_core_schema.py`), AUTH-01's staff session and invitation endpoints, and ticket stubs/contracts. The participant, expense, receipt, and report stub routes are mounted and return HTTP 501. Only the funding category catalog is seeded; no participant records, receipts, caps, or business rules are.
+The backend currently contains the FastAPI app, PostgreSQL session setup, a database-backed health route, the DB-01 core schema (`app/db/models/`, migration `alembic/versions/0001_db_01_core_schema.py`), AUTH-01's staff session and invitation endpoints, API-01's team directory read, and ticket stubs/contracts. The participant, expense, receipt, and report stub routes are mounted and return HTTP 501. Only the funding category catalog is seeded; no participant records, receipts, caps, or business rules are.
 
 ## Suggested backend ticket order
 
@@ -9,14 +9,15 @@ The backend currently contains the FastAPI app, PostgreSQL session setup, a data
 3. **AUTH-01 — Staff session, roles, and invitation records** (implemented for the provider-independent half): verifies access tokens against the issuer's key set, resolves the `users` row, and enforces `require_active_staff` / `require_admin`. Invitations are recorded as `invited` rows with audit events; delivery, acceptance, and revocation need the provider project in AUTH-02.
 4. **BE-01 — Budget calculator**: implement tested `Decimal` calculations; distinguish participant allocation remaining from category cap headroom. Do not embed unconfirmed fees or acknowledgment policies.
 5. **AUDIT-LOG-01 — Audit event persistence**: store actor/action/entity/time for sensitive changes without logging receipt bytes, OCR text, secrets, or unnecessary PII.
-6. **API-01 / API-02 — Participant/funding APIs and expense ledger**: add participant-scoped queries, expense ownership/source, lifecycle, and balance updates.
-7. **FILE-01 — Private receipt storage**: validate supported file type/size, authorization, metadata, and storage adapter. The source notes list PDF, JPEG, and Word, not Excel; the maximum upload size is still unspecified.
-8. **OCR-01 — Document normalization**: convert PDFs and images into bounded raster pages; define safe handling for Word documents and unsupported/corrupt files.
-9. **OCR-02 — Local Tesseract extraction and deterministic parser**: use pytesseract/Tesseract locally, parse candidate fields, preserve confidence/provenance, and flag ambiguity for manual review. Research notes say **not to use AI**. OCR must never approve or categorize an expense as eligible.
-10. **REVIEW-01 — Admin receipt correction/review API**: queue unclear/missing data, save corrections/notes, and audit review decisions.
-11. **SHIFT-01 / INVOICE-01 — Hours/mileage and uncovered-cost tracking**: only implement confirmed fields and lifecycle; do not invent mileage/meal rules or process payments.
-12. **REPORT-01 / AUDIT-ARCHIVE-01 — Monthly workbook and receipt archive**: use the actual Ministry spreadsheet template; create per-person/date-range archives. The app prepares exports for staff and does not submit to PassportONE.
-13. **QA-API-01 — Integration/security tests**: run against isolated PostgreSQL in CI and test both authorized and forbidden access.
+6. **API-01 — Admin read APIs** (implemented for the team directory): `GET /api/v1/users/onboarding` returns every staff row with its open-assignment count, which is what the admin team directory renders. Participant reads and balances, the dashboard aggregate, and directory pagination remain in this ticket.
+7. **API-02 — Expense ledger**: add expense ownership/source, lifecycle, and balance updates.
+8. **FILE-01 — Private receipt storage**: validate supported file type/size, authorization, metadata, and storage adapter. The source notes list PDF, JPEG, and Word, not Excel; the maximum upload size is still unspecified.
+9. **OCR-01 — Document normalization**: convert PDFs and images into bounded raster pages; define safe handling for Word documents and unsupported/corrupt files.
+10. **OCR-02 — Local Tesseract extraction and deterministic parser**: use pytesseract/Tesseract locally, parse candidate fields, preserve confidence/provenance, and flag ambiguity for manual review. Research notes say **not to use AI**. OCR must never approve or categorize an expense as eligible.
+11. **REVIEW-01 — Admin receipt correction/review API**: queue unclear/missing data, save corrections/notes, and audit review decisions.
+12. **SHIFT-01 / INVOICE-01 — Hours/mileage and uncovered-cost tracking**: only implement confirmed fields and lifecycle; do not invent mileage/meal rules or process payments.
+13. **REPORT-01 / AUDIT-ARCHIVE-01 — Monthly workbook and receipt archive**: use the actual Ministry spreadsheet template; create per-person/date-range archives. The app prepares exports for staff and does not submit to PassportONE.
+14. **QA-API-01 — Integration/security tests**: run against isolated PostgreSQL in CI and test both authorized and forbidden access.
 
 Tickets can overlap where contracts are agreed (for example pure-logic BE-01 can progress while DB-01 is underway). API, receipt, OCR, and reporting implementation depends on the relevant data/access boundaries.
 
@@ -38,7 +39,8 @@ Staff training, showcase packaging, and autonomous handoff follow successful rel
 | AUTH-01 | Token verification, session lookup, role authorization, invitation records (implemented) | AUTH-02 for provider delivery, acceptance, and revocation; required before real records |
 | BE-01 | Pure `Decimal` budget split calculator | Can overlap DB-01; approved ledger/cap rules required |
 | AUDIT-LOG-01 | Persist sensitive-action audit events | Schema and actor identity contract |
-| API-01 / API-02 | Participant/funding reads and expense ledger | DB-01, AUTH-01, BE-01, audit rules |
+| API-01 | Admin read APIs: team directory (implemented); participant/funding reads and dashboard aggregate outstanding | DB-01, AUTH-01; balances also need BE-01 |
+| API-02 | Expense ledger and lifecycle | DB-01, AUTH-01, BE-01, audit rules |
 | FILE-01 | Private receipt intake/storage | AUTH-01, size/type/retention policy, storage decision |
 | OCR-01 / OCR-02 | Local document normalization, Tesseract, deterministic field candidates | OCR-02 depends on OCR-01; neither requires FILE-01 for local sample testing |
 | REVIEW-01 | Admin correction/review workflow | OCR-02, API/receipt records, audit events |
