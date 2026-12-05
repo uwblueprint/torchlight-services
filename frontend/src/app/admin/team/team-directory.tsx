@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import type { OnboardingUser, UserRole } from "@/lib/api/types";
 import { formatShortDate, formatTimestamp } from "@/lib/dates";
 import { TRAINING_RECORDING_AVAILABLE, userStatusLabels } from "@/lib/onboarding";
@@ -72,6 +73,24 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const closeInvite = useCallback(() => setInviteOpen(false), []);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Arrow keys move between the role tabs and take the selection with them, as a tablist should;
+  // without this the tabs are only reachable one Tab stop at a time.
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = tabs.length - 1;
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight": next = index === last ? 0 : index + 1; break;
+      case "ArrowLeft": next = index === 0 ? last : index - 1; break;
+      case "Home": next = 0; break;
+      case "End": next = last; break;
+      default: return;
+    }
+    event.preventDefault();
+    setActiveTab(tabs[next].key);
+    tabRefs.current[next]?.focus();
+  }
 
   // Figma closes the modal and confirms with a toast, so the invite result lives out here.
   const handleInvited = useCallback((message: string) => {
@@ -130,7 +149,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
       <h2 className="onboarding-sr-only" id="team-directory-title">Team directory</h2>
 
       <div className="team-tabs" role="tablist" aria-label="Team roles">
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const selected = activeTab === tab.key;
           return <button
             aria-controls={selected ? `team-panel-${tab.key}` : undefined}
@@ -139,7 +158,10 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
             id={`team-tab-${tab.key}`}
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+            ref={(element) => { tabRefs.current[index] = element; }}
             role="tab"
+            tabIndex={selected ? 0 : -1}
             type="button"
           >
             {tab.label}
@@ -195,6 +217,7 @@ export function TeamDirectory({ users, approvedDomains }: TeamDirectoryProps) {
           </div>
         ) : (
           <>
+            <p className="team-scroll-hint">Scroll sideways to see every column.</p>
             <div className="team-table-wrap">
               <table className="team-table">
                 <caption className="onboarding-sr-only">
