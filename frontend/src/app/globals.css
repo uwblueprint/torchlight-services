@@ -272,9 +272,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .team-scroll-hint { display: none; }
 .team-person-name { display: block; min-width: 140px; color: var(--color-text-primary); font-size: 12px; font-weight: 600; }
 .team-person-name:hover { color: var(--color-brand-primary); text-decoration: underline; text-underline-offset: 2px; }
-/* The name link's ::after covers its row, so a tap anywhere on it opens the record, not just the
-   name or the 30px chevron. */
-.team-person-name::after { position: absolute; inset: 0; content: ""; }
+/* A tap anywhere on the row opens the record, not just the name or the 30px chevron. Touch only:
+   with a mouse the overlay would sit over the cells and stop anyone selecting an email or a date. */
+@media (pointer: coarse) {
+  .team-person-name::after { position: absolute; inset: 0; content: ""; }
+}
 .team-email { color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .team-not-applicable { color: var(--color-text-tertiary); }
 .team-attention { display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 8px; font-size: 10px; font-weight: 600; white-space: nowrap; }
