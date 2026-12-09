@@ -103,7 +103,6 @@ export function AddTeamMemberModal({ approvedDomains, onClose, onInvited }: AddT
   const domainList = approvedDomains.length > 0 ? approvedDomains.join(", ") : "none configured";
   const canSubmit = email.trim().length > 0
     && firstName.trim().length > 0
-    && lastName.trim().length > 0
     && !pending;
 
   function closeFromBackdrop(event: MouseEvent<HTMLDivElement>) {
@@ -188,17 +187,15 @@ export function AddTeamMemberModal({ approvedDomains, onClose, onInvited }: AddT
               </div>
 
               <div className="team-field">
-                <label htmlFor="team-member-last-name">Last name</label>
+                <label htmlFor="team-member-last-name">Last name <span className="team-optional">(optional)</span></label>
                 <input
                   aria-describedby={displayNameError ? "team-member-name-error" : undefined}
                   aria-invalid={displayNameError ? true : undefined}
-                  aria-required="true"
                   autoComplete="family-name"
                   id="team-member-last-name"
                   name="last_name"
                   onChange={(event) => setLastName(event.target.value)}
                   placeholder="e.g. Example"
-                  required
                   type="text"
                   value={lastName}
                 />

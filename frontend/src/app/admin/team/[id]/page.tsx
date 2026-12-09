@@ -65,7 +65,9 @@ export default async function TeamMemberPage({ params }: PageProps<"/admin/team/
       <div className="team-detail-badges">
         <span className={`onboarding-status onboarding-status-${user.status}`}>{userStatusLabels[user.status]}</span>
         <span className="onboarding-role">{userRoleLabels[user.role]}</span>
-        <Link className="team-detail-primary" href="/admin/participants">Assign participants</Link>
+        {user.role === "passport_worker" && user.status === "active" && (
+          <Link className="team-detail-primary" href="/admin/participants">Assign participants</Link>
+        )}
       </div>
     </header>
 

@@ -145,8 +145,6 @@ export async function inviteWorkerAction(
 
   if (!firstName) {
     fieldErrors.display_name = "Enter the team member's first name.";
-  } else if (!lastName) {
-    fieldErrors.display_name = "Enter the team member's last name.";
   } else if (displayName.length > MAX_DISPLAY_NAME) {
     fieldErrors.display_name = `Keep the name to ${MAX_DISPLAY_NAME} characters or fewer.`;
   }
