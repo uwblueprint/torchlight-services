@@ -71,6 +71,7 @@ class StaffMemberResponse(BaseModel):
     role: str
     status: str
     invited_at: datetime
+    last_active_at: datetime | None
     open_assignment_count: int
     training_acknowledgement: None  # AUDIT-LOG-01 owns the record behind this field.
 
@@ -84,6 +85,8 @@ async def _response(session: AsyncSession, user: User) -> StaffMemberResponse:
         status=user.status,
         # The row is created when the invitation is recorded, so this is the invite time.
         invited_at=user.created_at,
+        # NULL until the account signs in; an invited account has never been active.
+        last_active_at=user.last_active_at,
         open_assignment_count=await open_assignment_count(session, user.id),
         training_acknowledgement=None,
     )
