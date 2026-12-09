@@ -21,6 +21,29 @@ export class ApiError extends Error {
   }
 }
 
+// Expected failures a screen renders itself; anything else should reach error.tsx.
+export function isApiFailure(error: unknown): error is ApiError | ApiResponseError {
+  return error instanceof ApiError || error instanceof ApiResponseError;
+}
+
+export function apiFailureMessage(error: ApiError | ApiResponseError): string {
+  if (error instanceof ApiResponseError) return "The server sent data this page doesn't understand.";
+  switch (error.status) {
+    case 401:
+      return "Your session has ended. Sign in again.";
+    case 403:
+      return "You don't have access to this record.";
+    case 404:
+      return "This record doesn't exist.";
+    case 422:
+      return "The link has an invalid ID or filter.";
+    case 501:
+      return "This part of the API isn't built yet.";
+    default:
+      return "Something went wrong while loading this page.";
+  }
+}
+
 // 2xx response whose body breaks the contract.
 export class ApiResponseError extends Error {
   readonly field: string;
